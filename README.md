@@ -1,12 +1,12 @@
 # FineVoice Changer
 
-A desktop real-time voice changer built with Electron, React, TypeScript and a native Rust audio engine.
+A desktop [real-time voice changer](https://finevoice.ai/real-time-voice-changer) built with Electron, React, TypeScript and a native Rust audio engine.
 
 ## Features
 
-- Real-time microphone voice changing with low latency (Rust DSP engine via N-API, `cpal` for audio I/O)
-- Voice effects library and file-based voice conversion
-- AI sound-effect generation through the FineVoice API (bring your own API key)
+- [Real-time voice changing](https://finevoice.ai/real-time-voice-changer) from your microphone with low latency (Rust DSP engine via N-API, `cpal` for audio I/O)
+- Voice effects library, a [soundboard](https://finevoice.ai/soundboard) and file-based voice conversion
+- [AI sound-effect generation](https://finevoice.ai/ai-sound-effect-generator) through the FineVoice API (bring your own API key)
 - No account or login required
 - Windows and macOS builds
 
