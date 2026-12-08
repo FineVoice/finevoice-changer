@@ -1,13 +1,9 @@
 import { useRef, useState } from 'react'
 import type { Voice } from './data'
-
-type Tab = 'convert' | 'cover'
-type Engine = 'local' | 'online'
+import { t } from './i18n'
 
 interface Props {
   voices: Voice[]
-  hasKey: boolean
-  onNeedKey: () => void
   say: (msg: string, ms?: number) => void
 }
 
@@ -53,10 +49,12 @@ function DropZone(props: {
         <>
           <span className="fv-drop-icon">🎵</span>
           <b>{props.file.name}</b>
-          <small>{fmtSize(props.file.size)} · 点击更换</small>
+          <small>
+            {fmtSize(props.file.size)} · {t('点击更换')}
+          </small>
           <button
             className="fv-drop-clear"
-            title="移除"
+            title={t('移除')}
             onClick={(e) => {
               e.stopPropagation()
               props.onFile(null)
@@ -68,7 +66,7 @@ function DropZone(props: {
       ) : (
         <>
           <span className="fv-drop-icon">⬆</span>
-          <b>拖入音频文件，或点击选择</b>
+          <b>{t('拖入音频文件，或点击选择')}</b>
           <small>{props.hint}</small>
         </>
       )}
@@ -120,113 +118,132 @@ function VoicePicker(props: {
           onClick={() => props.onChange(v.id)}
         >
           <span>{v.emoji}</span>
-          {v.name}
+          {t(v.name)}
         </button>
       ))}
     </div>
   )
 }
 
-export function FileVoice(props: Props): React.JSX.Element {
-  const [tab, setTab] = useState<Tab>('convert')
-  const [engine, setEngine] = useState<Engine>('local')
+const encodeWav = (pcm: Float32Array, rate: number): Uint8Array => {
+  const out = new DataView(new ArrayBuffer(44 + pcm.length * 2))
+  const str = (o: number, s: string): void => {
+    for (let i = 0; i < s.length; i++) out.setUint8(o + i, s.charCodeAt(i))
+  }
+  str(0, 'RIFF')
+  out.setUint32(4, 36 + pcm.length * 2, true)
+  str(8, 'WAVEfmt ')
+  out.setUint32(16, 16, true)
+  out.setUint16(20, 1, true)
+  out.setUint16(22, 1, true)
+  out.setUint32(24, rate, true)
+  out.setUint32(28, rate * 2, true)
+  out.setUint16(32, 2, true)
+  out.setUint16(34, 16, true)
+  str(36, 'data')
+  out.setUint32(40, pcm.length * 2, true)
+  for (let i = 0; i < pcm.length; i++) {
+    const v = Math.max(-1, Math.min(1, pcm[i]))
+    out.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true)
+  }
+  return new Uint8Array(out.buffer)
+}
 
+const MAX_SECONDS = 600
+
+export function FileVoice(props: Props): React.JSX.Element {
   const [file, setFile] = useState<File | null>(null)
   const [voice, setVoice] = useState(props.voices[0]?.id ?? '')
   const [pitch, setPitch] = useState(0)
-  const [format, setFormat] = useState('mp3')
+  const [busy, setBusy] = useState(false)
 
-  const [song, setSong] = useState<File | null>(null)
-  const [model, setModel] = useState(props.voices[0]?.id ?? '')
-  const [shift, setShift] = useState(0)
-  const [vocal, setVocal] = useState(100)
-  const [backing, setBacking] = useState(80)
-  const [reverb, setReverb] = useState(20)
-
-  const start = (what: string, ready: boolean): void => {
-    if (!ready) return props.say(`请先选择${what}`)
-    if (engine === 'online' && !props.hasKey) return props.onNeedKey()
-    props.say('该功能即将上线', 2000)
+  const start = async (): Promise<void> => {
+    if (!file) return props.say(t('请先选择{what}', { what: t('音频文件') }))
+    const v = props.voices.find((x) => x.id === voice)
+    if (!v || busy) return
+    setBusy(true)
+    props.say(t('正在转换…'), 60000)
+    try {
+      const ctx = new AudioContext()
+      let audio: AudioBuffer
+      try {
+        audio = await ctx.decodeAudioData(await file.arrayBuffer())
+      } finally {
+        void ctx.close()
+      }
+      if (audio.duration > MAX_SECONDS) throw new Error('long')
+      const rate = audio.sampleRate
+      // mono downmix plus 1.5s of silence so reverb/echo tails are kept
+      const mono = new Float32Array(audio.length + Math.round(rate * 1.5))
+      for (let c = 0; c < audio.numberOfChannels; c++) {
+        const ch = audio.getChannelData(c)
+        for (let i = 0; i < ch.length; i++) mono[i] += ch[i] / audio.numberOfChannels
+      }
+      const raw = await window.api.fileProcess(new Uint8Array(mono.buffer), rate, {
+        ...v.params,
+        pitch: v.params.pitch + pitch,
+        inputGain: 66.7,
+        outputVolume: 100,
+        virtualVolume: 100,
+        gate: false,
+        suppress: false
+      })
+      const pcm = new Float32Array(
+        raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)
+      )
+      const name = file.name.replace(/\.[^.]+$/, '') + '_finevoice.wav'
+      const saved = await window.api.fileSave(name, encodeWav(pcm, rate))
+      props.say(saved ? t('已保存：{path}', { path: saved }) : t('已取消'), 3000)
+    } catch (e) {
+      props.say(
+        e instanceof Error && e.message === 'long'
+          ? t('文件过长，最长 10 分钟')
+          : t('无法读取该音频文件'),
+        3000
+      )
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
     <div className="fv">
       <div className="fv-head">
         <div className="fv-tabs">
-          <button className={tab === 'convert' ? 'active' : ''} onClick={() => setTab('convert')}>
-            变声文件
-          </button>
-          <button className={tab === 'cover' ? 'active' : ''} onClick={() => setTab('cover')}>
-            AI Cover
-          </button>
-        </div>
-        <div className="fv-engine" title="选择处理方式">
-          <button className={engine === 'local' ? 'active' : ''} onClick={() => setEngine('local')}>
-            本地模型
-          </button>
-          <button
-            className={engine === 'online' ? 'active' : ''}
-            onClick={() => setEngine('online')}
-          >
-            在线 FineVoice
-          </button>
+          <button className="active">{t('变声文件')}</button>
         </div>
       </div>
-      <p className="fv-note">
-        {engine === 'local'
-          ? '在本机运行模型，文件不会上传，速度取决于你的电脑性能。'
-          : '使用 FineVoice 云端服务，处理更快，需要填写 FineVoice API Key。'}
-      </p>
+      <p className="fv-note">{t('在本机运行模型，文件不会上传，速度取决于你的电脑性能。')}</p>
 
-      {tab === 'convert' ? (
-        <div className="fv-body">
-          <section className="fv-card">
-            <h3>1. 选择音频</h3>
-            <DropZone file={file} onFile={setFile} hint="支持 MP3 / WAV / M4A / FLAC / MP4，最长 10 分钟" />
-          </section>
-          <section className="fv-card">
-            <h3>2. 选择声音</h3>
-            <VoicePicker voices={props.voices} value={voice} onChange={setVoice} />
-          </section>
-          <section className="fv-card">
-            <h3>3. 参数</h3>
-            <Range label="音调" value={pitch} min={-12} max={12} unit=" 半音" onChange={setPitch} />
-            <label className="fv-row">
-              <span>输出格式</span>
-              <select value={format} onChange={(e) => setFormat(e.target.value)}>
-                <option value="mp3">MP3</option>
-                <option value="wav">WAV</option>
-                <option value="flac">FLAC</option>
-              </select>
-            </label>
-          </section>
-          <button className="fv-go" onClick={() => start('音频文件', !!file)}>
-            开始转换
-          </button>
-        </div>
-      ) : (
-        <div className="fv-body">
-          <section className="fv-card">
-            <h3>1. 选择歌曲</h3>
-            <DropZone file={song} onFile={setSong} hint="上传含人声的完整歌曲，将自动分离人声与伴奏" />
-          </section>
-          <section className="fv-card">
-            <h3>2. 选择翻唱音色</h3>
-            <VoicePicker voices={props.voices} value={model} onChange={setModel} />
-          </section>
-          <section className="fv-card">
-            <h3>3. 混音参数</h3>
-            <Range label="音调偏移" value={shift} min={-12} max={12} unit=" 半音" onChange={setShift} />
-            <Range label="人声音量" value={vocal} min={0} max={100} unit="%" onChange={setVocal} />
-            <Range label="伴奏音量" value={backing} min={0} max={100} unit="%" onChange={setBacking} />
-            <Range label="人声混响" value={reverb} min={0} max={100} unit="%" onChange={setReverb} />
-            <p className="fv-steps">人声分离 → 音色转换 → 混音合成</p>
-          </section>
-          <button className="fv-go" onClick={() => start('歌曲', !!song)}>
-            生成 Cover
-          </button>
-        </div>
-      )}
+      <div className="fv-body">
+        <section className="fv-card">
+          <h3>{t('1. 选择音频')}</h3>
+          <DropZone
+            file={file}
+            onFile={setFile}
+            hint={t('支持 MP3 / WAV / M4A / FLAC / MP4，最长 10 分钟')}
+          />
+        </section>
+        <section className="fv-card">
+          <h3>{t('2. 选择声音')}</h3>
+          <VoicePicker voices={props.voices} value={voice} onChange={setVoice} />
+        </section>
+        <section className="fv-card">
+          <h3>{t('3. 参数')}</h3>
+          <Range
+            label={t('额外音调')}
+            value={pitch}
+            min={-12}
+            max={12}
+            unit={` ${t('半音')}`}
+            onChange={setPitch}
+          />
+          <p className="fv-note">{t('输出格式：WAV')}</p>
+        </section>
+        <button className="fv-go" disabled={busy} onClick={() => void start()}>
+          {busy ? t('正在转换…') : t('开始转换')}
+        </button>
+      </div>
     </div>
   )
 }

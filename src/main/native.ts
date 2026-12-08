@@ -27,6 +27,7 @@ export interface Native {
   engineStart(inputDevice: string, outputDevice: string, virtualDevice: string): void
   engineStop(): void
   engineSet(s: VoiceSettings): void
+  processBuffer(samples: Buffer, sampleRate: number, s: VoiceSettings): Buffer
   engineLevel(): number
   engineNotches(): number
 }

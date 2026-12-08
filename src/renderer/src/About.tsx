@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import logo from './assets/logo.png'
 import { SOCIALS } from './socials'
+import { t } from './i18n'
 
 const FEATURES = [
   ['🎙️', '实时变声', '低延迟处理麦克风声音，游戏与语音聊天通用'],
   ['🎛️', '音效板', '一键播放音效，支持 AI 生成与自定义快捷键'],
-  ['📁', '文件变声 / AI Cover', '本地模型处理音频文件，也可接入在线服务'],
+  ['📁', '文件变声', '本地模型处理音频文件，也可接入在线服务'],
   ['🔓', '完全免费，开源', '没有订阅和功能限制，代码公开可查']
 ]
 
@@ -109,7 +110,7 @@ export function About({ say }: { say: (msg: string, ms?: number) => void }): Rea
     setChecking(true)
     window.setTimeout(() => {
       setChecking(false)
-      say('更新服务暂未接入', 2000)
+      say(t('更新服务暂未接入'), 2000)
     }, 800)
   }
 
@@ -118,29 +119,29 @@ export function About({ say }: { say: (msg: string, ms?: number) => void }): Rea
       <div className="about-hero">
         <img src={logo} alt="" />
         <h2>FineVoice Changer</h2>
-        <p>完全免费并开源的实时变声器</p>
-        <span className="about-ver">版本 {version || '—'}</span>
+        <p>{t('完全免费并开源的实时变声器')}</p>
+        <span className="about-ver">{t('版本 {v}', { v: version || '—' })}</span>
       </div>
 
       <section className="set-card about-update">
         <div>
-          <h3>软件更新</h3>
-          <p className="hint">当前版本 {version || '—'}</p>
+          <h3>{t('软件更新')}</h3>
+          <p className="hint">{t('当前版本 {v}', { v: version || '—' })}</p>
         </div>
         <button className="about-btn" disabled={checking} onClick={check}>
-          {checking ? '检查中…' : '检查更新'}
+          {checking ? t('检查中…') : t('检查更新')}
         </button>
       </section>
 
       <section className="set-card">
-        <h3>关于我们</h3>
+        <h3>{t('关于我们')}</h3>
         <ul className="about-list">
           {FEATURES.map(([icon, title, desc]) => (
             <li key={title}>
               <b>{icon}</b>
               <span>
-                <strong>{title}</strong>
-                <small>{desc}</small>
+                <strong>{t(title)}</strong>
+                <small>{t(desc)}</small>
               </span>
             </li>
           ))}
@@ -148,7 +149,7 @@ export function About({ say }: { say: (msg: string, ms?: number) => void }): Rea
       </section>
 
       <section className="set-card">
-        <h3>关注我们</h3>
+        <h3>{t('关注我们')}</h3>
         <div className="about-socials">
           {SOCIALS.map((s) => (
             <a key={s.name} href={s.url} target="_blank" rel="noreferrer" title={s.name} aria-label={s.name}>

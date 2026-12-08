@@ -1,6 +1,7 @@
-﻿import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import logo from './assets/logo.png'
 import { ApiKeyModal } from './ApiKey'
+import { LANGUAGES, defaultLang, setLang, t, type Lang } from './i18n'
 import { FileVoice } from './FileVoice'
 import { About, GameBackdrop } from './About'
 import {
@@ -72,6 +73,7 @@ interface Settings {
   pins: string[]
   panelOpen: boolean
   padKeys: Record<string, string>
+  lang: Lang
 }
 
 const DEFAULTS: Settings = {
@@ -93,7 +95,8 @@ const DEFAULTS: Settings = {
   tweaks: {},
   pins: VOICES.slice(0, SLOTS).map((v) => v.id),
   panelOpen: true,
-  padKeys: {}
+  padKeys: {},
+  lang: defaultLang()
 }
 
 function useSettings(): [Settings, (patch: Partial<Settings>) => void] {
@@ -154,20 +157,20 @@ function useVoiceEngine(
     let timer = 0
     void window.api.engineStart(s.inputDevice, s.outputDevice, virt).then((err) => {
       if (stop) return
-      if (err) return notify(`变声引擎启动失败：${err}`, 4000)
+      if (err) return notify(t('变声引擎启动失败：{err}', { err }), 4000)
       running.current = true
       push()
       lastNotches.current = 0
       const outName =
         s.outputDevice || devicesRef.current.find((d) => !d.isInput && d.isDefault)?.name || ''
       if (outName && !HEADPHONE.test(outName) && SPEAKER.test(outName)) {
-        notify('正在使用扬声器，建议戴耳机，避免麦克风收到输出产生啸叫', 5000)
+        notify(t('正在使用扬声器，建议戴耳机，避免麦克风收到输出产生啸叫'), 5000)
       }
       timer = window.setInterval(() => {
         void window.api.engineStatus().then((st) => {
           if (stop) return
           setLevel(st.level)
-          if (st.notches > lastNotches.current) notify('检测到啸叫，已自动抑制', 2500)
+          if (st.notches > lastNotches.current) notify(t('检测到啸叫，已自动抑制'), 2500)
           lastNotches.current = st.notches
         })
       }, 50)
@@ -218,6 +221,7 @@ function Slider(props: {
 
 function App(): React.JSX.Element {
   const [s, set] = useSettings()
+  setLang(s.lang)
   const [devices, setDevices] = useState<Device[]>([])
   const [view, setView] = useState<View>('voices')
   const [cat, setCat] = useState('全部')
@@ -261,7 +265,7 @@ function App(): React.JSX.Element {
   const slotOf = (id: string): number => s.pins.indexOf(id)
 
   const shown = voices.filter(
-    (v) => (cat === '全部' || v.category === cat) && (!query || v.name.includes(query))
+    (v) => (cat === '全部' || v.category === cat) && (!query || t(v.name).includes(query))
   )
 
   useEffect(() => {
@@ -319,22 +323,22 @@ function App(): React.JSX.Element {
   }
   const toggleLive = (): void => {
     set({ live: !s.live })
-    say(s.live ? '已暂停' : '变声已开启')
+    say(t(s.live ? '已暂停' : '变声已开启'))
   }
   const toggleMute = (): void => {
     set({ muted: !s.muted })
-    say(s.muted ? '麦克风已开启' : '麦克风已静音')
+    say(t(s.muted ? '麦克风已开启' : '麦克风已静音'))
   }
   const togglePin = (): void => {
     const i = slotOf(voice.id)
     const pins = [...s.pins]
     if (i >= 0) {
       pins[i] = ''
-      say('已从快捷栏移除')
+      say(t('已从快捷栏移除'))
     } else {
       const empty = pins.indexOf('')
       pins[empty >= 0 ? empty : SLOTS - 1] = voice.id
-      say(`已固定到小键盘 ${slotLabel(empty >= 0 ? empty : SLOTS - 1)}`)
+      say(t('已固定到小键盘 {slot}', { slot: slotLabel(empty >= 0 ? empty : SLOTS - 1) }))
     }
     set({ pins })
   }
@@ -358,11 +362,11 @@ function App(): React.JSX.Element {
     let buf = sfxBuffers.current.get(item.id)
     if (!buf) {
       const bytes = await window.api.sfxRead(item.id)
-      if (!bytes) return say('音效文件丢失')
+      if (!bytes) return say(t('音效文件丢失'))
       try {
         buf = await ctx.decodeAudioData(bytes.slice().buffer)
       } catch {
-        return say('音效无法播放')
+        return say(t('音效无法播放'))
       }
       sfxBuffers.current.set(item.id, buf)
     }
@@ -386,11 +390,11 @@ function App(): React.JSX.Element {
       setSfxOpen(false)
       setKeyOpen(true)
     }
-    if (r.error || !r.item) return say(r.error || '生成失败', 2600)
+    if (r.error || !r.item) return say(t(r.error || '生成失败'), 2600)
     setSfx((l) => [r.item!, ...l])
     setSfxOpen(false)
     setSfxPrompt('')
-    say('音效已生成')
+    say(t('音效已生成'))
     void playSfx(r.item)
   }
 
@@ -429,7 +433,7 @@ function App(): React.JSX.Element {
     set({ customVoices: [...s.customVoices, v], voiceId: v.id })
     setSaving(false)
     setSaveName('')
-    say(`已保存：${name}`)
+    say(t('已保存：{name}', { name }))
   }
 
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {})
@@ -441,17 +445,17 @@ function App(): React.JSX.Element {
     if (e.key === 'Escape') return
     if (e.key === 'Backspace' || e.key === 'Delete') {
       set({ padKeys: { ...s.padKeys, [id]: '' } })
-      return say('快捷键已清除')
+      return say(t('快捷键已清除'))
     }
     const k = e.key.toLowerCase()
     const reserved = ['m', 'h', 't', 'f'].includes(k) || SLOT_KEYS.some(([c]) => c === e.code)
-    if (k.length !== 1 || k === ' ' || reserved) return say('该按键已被占用，请换一个')
+    if (k.length !== 1 || k === ' ' || reserved) return say(t('该按键已被占用，请换一个'))
     const next = { ...s.padKeys }
     for (const p of PADS) if (padKey(p.id, p.key) === k) next[p.id] = ''
     for (const i of sfx) if (padKey(i.id) === k) next[i.id] = ''
     next[id] = k
     set({ padKeys: next })
-    say(`快捷键已设为 ${k.toUpperCase()}`)
+    say(t('快捷键已设为 {key}', { key: k.toUpperCase() }))
   }
   useEffect(() => {
     keyHandler.current = (e) => {
@@ -531,7 +535,7 @@ function App(): React.JSX.Element {
   const globalSig = JSON.stringify(globalItems())
   useEffect(() => {
     void window.api.shortcutsSet(JSON.parse(globalSig)).then((failed) => {
-      if (failed.length) say(`快捷键被其他程序占用：${failed.join('、')}`, 4000)
+      if (failed.length) say(t('快捷键被其他程序占用：{keys}', { keys: failed.join(', ') }), 4000)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [globalSig])
@@ -556,7 +560,7 @@ function App(): React.JSX.Element {
           <input
             ref={searchRef}
             className={`search ${searchOpen ? 'open' : ''}`}
-            placeholder="搜索声音"
+            placeholder={t('搜索声音')}
             value={query}
             tabIndex={searchOpen ? 0 : -1}
             onChange={(e) => {
@@ -569,7 +573,7 @@ function App(): React.JSX.Element {
           />
           <button
             className={`tool ${searchOpen ? 'on' : ''}`}
-            title="搜索声音（Ctrl+F）"
+            title={t('搜索声音（Ctrl+F）')}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               if (searchOpen && !query) return setSearchOpen(false)
@@ -583,7 +587,7 @@ function App(): React.JSX.Element {
           </button>
           <button
             className="tool"
-            title="通知"
+            title={t('通知')}
             onClick={() => setPop(pop === 'notice' ? '' : 'notice')}
           >
             <svg {...TOOL_ICON}>
@@ -594,7 +598,7 @@ function App(): React.JSX.Element {
           </button>
           <button
             className="tool"
-            title="加入 Discord 社区"
+            title={t('加入 Discord 社区')}
             onClick={() => window.open('https://discord.com')}
           >
             <svg {...TOOL_ICON}>
@@ -605,7 +609,7 @@ function App(): React.JSX.Element {
           </button>
           <button
             className="tool"
-            title="帮助"
+            title={t('帮助')}
             onClick={() => window.open('https://www.google.com')}
           >
             <svg {...TOOL_ICON}>
@@ -625,8 +629,8 @@ function App(): React.JSX.Element {
           </button>
           {pop === 'notice' && (
             <div className="pop">
-              <b>通知</b>
-              <p>欢迎使用 FineVoice Changer。暂无新消息。</p>
+              <b>{t('通知')}</b>
+              <p>{t('欢迎使用 FineVoice Changer。暂无新消息。')}</p>
             </div>
           )}
         </div>
@@ -636,7 +640,7 @@ function App(): React.JSX.Element {
         <nav className="rail">
           <button
             className={view === 'voices' ? 'active' : ''}
-            title="声音"
+            title={t('声音')}
             onClick={() => setView('voices')}
           >
             <svg {...ICON}>
@@ -646,7 +650,7 @@ function App(): React.JSX.Element {
           </button>
           <button
             className={view === 'sounds' ? 'active' : ''}
-            title="音效板"
+            title={t('音效板')}
             onClick={() => setView('sounds')}
           >
             <svg {...ICON}>
@@ -658,7 +662,7 @@ function App(): React.JSX.Element {
           </button>
           <button
             className={view === 'files' ? 'active' : ''}
-            title="文件变声"
+            title={t('文件变声')}
             onClick={() => setView('files')}
           >
             <svg {...ICON}>
@@ -669,7 +673,7 @@ function App(): React.JSX.Element {
           <span className="rail-sep" />
           <button
             className={view === 'shortcuts' ? 'active' : ''}
-            title="快捷键"
+            title={t('快捷键')}
             onClick={() => setView('shortcuts')}
           >
             <svg {...ICON}>
@@ -679,7 +683,7 @@ function App(): React.JSX.Element {
           </button>
           <button
             className={view === 'settings' ? 'active' : ''}
-            title="设置"
+            title={t('设置')}
             onClick={() => setView('settings')}
           >
             <svg {...ICON}>
@@ -689,7 +693,7 @@ function App(): React.JSX.Element {
           </button>
           <button
             className={view === 'about' ? 'active' : ''}
-            title="关于我们"
+            title={t('关于我们')}
             onClick={() => setView('about')}
           >
             <svg {...ICON}>
@@ -705,13 +709,13 @@ function App(): React.JSX.Element {
               <div className="cats">
                 {CATEGORIES.map((c) => (
                   <button key={c} className={cat === c ? 'active' : ''} onClick={() => setCat(c)}>
-                    {c}
+                    {t(c)}
                   </button>
                 ))}
               </div>
               {shown.length === 0 ? (
                 <div className="empty">
-                  {cat === '我的' ? '调好参数后，点「另存为」保存你的声音' : '没有匹配的声音'}
+                  {t(cat === '我的' ? '调好参数后，点「另存为」保存你的声音' : '没有匹配的声音')}
                 </div>
               ) : (
                 <div className="grid">
@@ -725,7 +729,7 @@ function App(): React.JSX.Element {
                       <span
                         role="button"
                         className="vcard-gear"
-                        title="调音"
+                        title={t('调音')}
                         onClick={(e) => {
                           e.stopPropagation()
                           if (v.id !== voice.id) pick(v)
@@ -748,8 +752,8 @@ function App(): React.JSX.Element {
                       </span>
                       {slotOf(v.id) >= 0 && <kbd>{slotLabel(slotOf(v.id))}</kbd>}
                       <span className="emoji">{v.emoji}</span>
-                      <span className="vname">{v.name}</span>
-                      <span className="vcat">{v.category}</span>
+                      <span className="vname">{t(v.name)}</span>
+                      <span className="vcat">{t(v.category)}</span>
                     </button>
                   ))}
                 </div>
@@ -760,9 +764,9 @@ function App(): React.JSX.Element {
           ) : view === 'shortcuts' ? (
             <div className="settings">
               <section className="set-card">
-                <h3>声音预设（小键盘）</h3>
+                <h3>{t('声音预设（小键盘）')}</h3>
                 <p className="hint">
-                  把常用的声音固定到小键盘的 0-9、Del、Enter 这 12 个按键上，在任何页面按对应按键即可切换，布局与实际小键盘一致。
+                  {t('把常用的声音固定到小键盘的 0-9、Del、Enter 这 12 个按键上，在任何页面按对应按键即可切换，布局与实际小键盘一致。')}
                 </p>
                 <div className="numpad">
                   {Array.from({ length: SLOTS }, (_, i) => (
@@ -778,10 +782,10 @@ function App(): React.JSX.Element {
                         {byId(s.pins[i] ?? '') ? (
                           <>
                             <span className="emoji">{byId(s.pins[i])!.emoji}</span>
-                            <span>{byId(s.pins[i])!.name}</span>
+                            <span>{t(byId(s.pins[i])!.name)}</span>
                           </>
                         ) : (
-                          <span className="slot-empty">未设置</span>
+                          <span className="slot-empty">{t('未设置')}</span>
                         )}
                       </button>
                     </div>
@@ -790,10 +794,10 @@ function App(): React.JSX.Element {
                 {pickSlot >= 0 && (
                   <div className="pick-mask" onClick={() => setPickSlot(-1)}>
                     <div className="pick-box" onClick={(e) => e.stopPropagation()}>
-                      <h4>选择小键盘 {slotLabel(pickSlot)} 的声音</h4>
+                      <h4>{t('选择小键盘 {slot} 的声音', { slot: slotLabel(pickSlot) })}</h4>
                       <input
                         autoFocus
-                        placeholder="搜索声音"
+                        placeholder={t('搜索声音')}
                         value={pickQ}
                         onChange={(e) => setPickQ(e.target.value)}
                       />
@@ -807,10 +811,10 @@ function App(): React.JSX.Element {
                             setPickSlot(-1)
                           }}
                         >
-                          <span className="slot-empty">清除此按键</span>
+                          <span className="slot-empty">{t('清除此按键')}</span>
                         </button>
                         {voices
-                          .filter((v) => !pickQ.trim() || (v.name + v.category).includes(pickQ.trim()))
+                          .filter((v) => !pickQ.trim() || (t(v.name) + t(v.category)).includes(pickQ.trim()))
                           .map((v) => {
                             const at = s.pins.indexOf(v.id)
                             return (
@@ -825,8 +829,8 @@ function App(): React.JSX.Element {
                                 }}
                               >
                                 <span className="emoji">{v.emoji}</span>
-                                <span className="vname">{v.name}</span>
-                                <span className="vcat">{v.category}</span>
+                                <span className="vname">{t(v.name)}</span>
+                                <span className="vcat">{t(v.category)}</span>
                                 {at >= 0 && <kbd>{slotLabel(at)}</kbd>}
                               </button>
                             )
@@ -837,9 +841,9 @@ function App(): React.JSX.Element {
                 )}
               </section>
               <section className="set-card">
-                <h3>游戏中使用</h3>
+                <h3>{t('游戏中使用')}</h3>
                 <p className="hint">
-                  开启后，窗口在后台或游戏全屏时也能切换声音。为避免和游戏按键冲突，需要同时按住修饰键，且只有已设置的按键会被占用，音效板和 AI 音效的字母键同样需要修饰键（如 {s.globalMod}+Q）。
+                  {t('开启后，窗口在后台或游戏全屏时也能切换声音。为避免和游戏按键冲突，需要同时按住修饰键，且只有已设置的按键会被占用，音效板和 AI 音效的字母键同样需要修饰键（如 {mod}+Q）。', { mod: s.globalMod })}
                 </p>
                 <label className="check">
                   <input
@@ -847,23 +851,23 @@ function App(): React.JSX.Element {
                     checked={s.globalKeys}
                     onChange={(e) => set({ globalKeys: e.target.checked })}
                   />
-                  <span>启用全局快捷键</span>
+                  <span>{t('启用全局快捷键')}</span>
                 </label>
                 {s.globalKeys && (
                   <div className="slot-row" style={{ marginTop: 10 }}>
-                    <span>修饰键</span>
+                    <span>{t('修饰键')}</span>
                     <select value={s.globalMod} onChange={(e) => set({ globalMod: e.target.value })}>
                       {['Ctrl+Alt', 'Ctrl+Shift', 'Alt+Shift'].map((m) => (
                         <option key={m}>{m}</option>
                       ))}
                     </select>
-                    <span className="hint">例如 {s.globalMod}+小键盘 1</span>
+                    <span className="hint">{t('例如 {mod}+小键盘 1', { mod: s.globalMod })}</span>
                   </div>
                 )}
               </section>
               <section className="set-card">
-                <h3>音效板快捷键</h3>
-                <p className="hint">点击按键后按下新按键进行修改，Backspace 清除，Esc 取消。</p>
+                <h3>{t('音效板快捷键')}</h3>
+                <p className="hint">{t('点击按键后按下新按键进行修改，Backspace 清除，Esc 取消。')}</p>
                 <div className="slot-list">
                   {[
                     ...PADS.map((p) => ({ id: p.id, emoji: p.emoji, name: p.name, def: p.key })),
@@ -872,53 +876,48 @@ function App(): React.JSX.Element {
                     <div key={p.id} className="slot-row">
                       <kbd
                         className={`key-edit ${binding === p.id ? 'binding' : ''}`}
-                        title="点击设置快捷键"
+                        title={t('点击设置快捷键')}
                         onClick={() => setBinding(binding === p.id ? '' : p.id)}
                       >
-                        {binding === p.id ? '按键…' : padKey(p.id, p.def).toUpperCase() || '＋'}
+                        {binding === p.id ? t('按键…') : padKey(p.id, p.def).toUpperCase() || '＋'}
                       </kbd>
                       <span>
-                        {p.emoji} {p.name}
+                        {p.emoji} {t(p.name)}
                       </span>
                     </div>
                   ))}
                 </div>
               </section>
               <section className="set-card">
-                <h3>快捷键说明</h3>
+                <h3>{t('快捷键说明')}</h3>
                 <div className="keys">
                   <div>
-                    <kbd>Space</kbd> 开/关变声
+                    <kbd>Space</kbd> {t('开/关变声')}
                   </div>
                   <div>
-                    <kbd>小键盘</kbd> 切换已固定（📌）的声音
+                    <kbd>{t('小键盘')}</kbd> {t('切换已固定（📌）的声音')}
                   </div>
                   <div>
-                    <kbd>←</kbd> <kbd>→</kbd> 上/下一个声音
+                    <kbd>←</kbd> <kbd>→</kbd> {t('上/下一个声音')}
                   </div>
                   <div>
-                    <kbd>M</kbd> 静音 <kbd>H</kbd> 听自己
+                    <kbd>M</kbd> {t('静音')} <kbd>H</kbd> {t('听自己')}
                   </div>
                   <div>
-                    <kbd>T</kbd> 显示/隐藏调音面板 <kbd>Tab</kbd> 声音/音效板
+                    <kbd>T</kbd> {t('显示/隐藏调音面板')} <kbd>Tab</kbd> {t('声音/音效板')}
                   </div>
                   <div>
                     <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>A</kbd> <kbd>S</kbd>{' '}
-                    <kbd>D</kbd> <kbd>F</kbd> 音效
+                    <kbd>D</kbd> <kbd>F</kbd> {t('音效')}
                   </div>
                   <div>
-                    <kbd>Ctrl+F</kbd> 搜索
+                    <kbd>Ctrl+F</kbd> {t('搜索')}
                   </div>
                 </div>
               </section>
             </div>
           ) : view === 'files' ? (
-            <FileVoice
-              voices={voices}
-              hasKey={hasKey}
-              onNeedKey={() => setKeyOpen(true)}
-              say={say}
-            />
+            <FileVoice voices={voices} say={say} />
           ) : view === 'sounds' ? (
             <>
               <div className="cats">
@@ -928,14 +927,14 @@ function App(): React.JSX.Element {
                     className={soundCat === c ? 'active' : ''}
                     onClick={() => setSoundCat(c)}
                   >
-                    {c}
+                    {t(c)}
                   </button>
                 ))}
                 <button
                   className="sfx-open"
                   onClick={() => (hasKey ? setSfxOpen(true) : setKeyOpen(true))}
                 >
-                  {sfxBusy ? '生成中…' : '✨ AI 生成音效'}
+                  {sfxBusy ? t('生成中…') : t('✨ AI 生成音效')}
                 </button>
               </div>
               <div className="grid">
@@ -949,7 +948,7 @@ function App(): React.JSX.Element {
                     >
                       <span
                         className="sfx-del"
-                        title="删除"
+                        title={t('删除')}
                         onClick={(e) => {
                           e.stopPropagation()
                           removeSfx(i.id)
@@ -959,17 +958,17 @@ function App(): React.JSX.Element {
                       </span>
                       <kbd
                         className={`key-edit ${binding === i.id ? 'binding' : ''}`}
-                        title="点击设置快捷键"
+                        title={t('点击设置快捷键')}
                         onClick={(e) => {
                           e.stopPropagation()
                           setBinding(binding === i.id ? '' : i.id)
                         }}
                       >
-                        {binding === i.id ? '按键…' : padKey(i.id).toUpperCase() || '＋'}
+                        {binding === i.id ? t('按键…') : padKey(i.id).toUpperCase() || '＋'}
                       </kbd>
                       <span className="emoji">✨</span>
                       <span className="vname">{i.name}</span>
-                      <span className="vcat">AI 生成</span>
+                      <span className="vcat">{t('AI 生成')}</span>
                     </button>
                   ))}
                 {PADS.filter((p) => soundCat === '全部' || p.category === soundCat).map((p) => (
@@ -980,17 +979,17 @@ function App(): React.JSX.Element {
                   >
                     <kbd
                       className={`key-edit ${binding === p.id ? 'binding' : ''}`}
-                      title="点击设置快捷键"
+                      title={t('点击设置快捷键')}
                       onClick={(e) => {
                         e.stopPropagation()
                         setBinding(binding === p.id ? '' : p.id)
                       }}
                     >
-                      {binding === p.id ? '按键…' : padKey(p.id, p.key).toUpperCase() || '＋'}
+                      {binding === p.id ? t('按键…') : padKey(p.id, p.key).toUpperCase() || '＋'}
                     </kbd>
                     <span className="emoji">{p.emoji}</span>
-                    <span className="vname">{p.name}</span>
-                    <span className="vcat">{p.category}</span>
+                    <span className="vname">{t(p.name)}</span>
+                    <span className="vcat">{t(p.category)}</span>
                   </button>
                 ))}
               </div>
@@ -998,56 +997,67 @@ function App(): React.JSX.Element {
           ) : (
             <div className="settings">
               <section className="set-card">
-                <h3>音频设备</h3>
+                <h3>{t('语言')}</h3>
+                <p className="hint">{t('选择界面语言')}</p>
+                <select value={s.lang} onChange={(e) => set({ lang: e.target.value as Lang })}>
+                  {LANGUAGES.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+              </section>
+              <section className="set-card">
+                <h3>{t('音频设备')}</h3>
                 <label className="device">
-                  <span>输入（麦克风）</span>
+                  <span>{t('输入（麦克风）')}</span>
                   <select
                     value={s.inputDevice}
                     onChange={(e) => set({ inputDevice: e.target.value })}
                   >
-                    <option value="">系统默认</option>
+                    <option value="">{t('系统默认')}</option>
                     {inputs.map((d) => (
                       <option key={d.name}>{d.name}</option>
                     ))}
                   </select>
                 </label>
                 <label className="device">
-                  <span>输出（耳机 / 扬声器）</span>
+                  <span>{t('输出（耳机 / 扬声器）')}</span>
                   <select
                     value={s.outputDevice}
                     onChange={(e) => set({ outputDevice: e.target.value })}
                   >
-                    <option value="">系统默认</option>
+                    <option value="">{t('系统默认')}</option>
                     {outputs.map((d) => (
                       <option key={d.name}>{d.name}</option>
                     ))}
                   </select>
                 </label>
-                <p className="hint">在游戏或 Discord 里，把麦克风选为 FineVoice 虚拟麦克风。</p>
+                <p className="hint">{t('在游戏或 Discord 里，把麦克风选为 FineVoice 虚拟麦克风。')}</p>
               </section>
               <section className="set-card">
-                <h3>虚拟麦克风</h3>
+                <h3>{t('虚拟麦克风')}</h3>
                 <p className="hint">
-                  把变声后的声音送入 VB-Cable 虚拟声卡，其他软件就能把它当作麦克风使用。
+                  {t('把变声后的声音送入 VB-Cable 虚拟声卡，其他软件就能把它当作麦克风使用。')}
                 </p>
                 <ol className="vm-steps">
                   <li>
-                    点“下载并安装 VB-Cable”（免费，来自 VB-Audio 官网），在弹出的安装程序里选 Install Driver，完成后重启电脑，再点“重新检测”。
+                    {t('点“下载并安装 VB-Cable”（免费，来自 VB-Audio 官网），在弹出的安装程序里选 Install Driver，完成后重启电脑，再点“重新检测”。')}
                   </li>
-                  <li>开启下方“推送到虚拟麦克风”。</li>
+                  <li>{t('开启下方“推送到虚拟麦克风”。')}</li>
                   <li>
-                    在 Discord、游戏、会议软件里把麦克风选为 <b>CABLE Output (VB-Audio Virtual Cable)</b>。
+                    {t('在 Discord、游戏、会议软件里把麦克风选为')} <b>CABLE Output (VB-Audio Virtual Cable)</b>
                   </li>
-                  <li>“输出”选你的耳机；想听自己时打开“听自己”。</li>
+                  <li>{t('“输出”选你的耳机；想听自己时打开“听自己”。')}</li>
                 </ol>
                 <div className="vm-status">
                   <span className={`vm-dot ${cable ? 'ok' : ''}`} />
-                  <span>{cable ? `已检测到：${cable}` : '未检测到 VB-Cable'}</span>
+                  <span>{cable ? t('已检测到：{name}', { name: cable }) : t('未检测到 VB-Cable')}</span>
                   <button
                     className="vm-link"
                     onClick={() => void window.api.listDevices().then(setDevices)}
                   >
-                    重新检测
+                    {t('重新检测')}
                   </button>
                   {!cable && (
                     <button
@@ -1055,14 +1065,14 @@ function App(): React.JSX.Element {
                       disabled={vcBusy}
                       onClick={() => {
                         setVcBusy(true)
-                        say('正在从 VB-Audio 官网下载…', 3000)
+                        say(t('正在从 VB-Audio 官网下载…'), 3000)
                         void window.api.vcableInstall().then((err) => {
                           setVcBusy(false)
-                          say(err ? `下载失败：${err}` : '安装程序已启动，安装完成后重启电脑', 4000)
+                          say(err ? t(err) : t('安装程序已启动，安装完成后重启电脑'), 4000)
                         })
                       }}
                     >
-                      {vcBusy ? '下载中…' : '下载并安装 VB-Cable'}
+                      {vcBusy ? t('下载中…') : t('下载并安装 VB-Cable')}
                     </button>
                   )}
                 </div>
@@ -1073,25 +1083,25 @@ function App(): React.JSX.Element {
                     disabled={!cable}
                     onChange={(e) => set({ virtualMic: e.target.checked })}
                   />
-                  <span>推送到虚拟麦克风</span>
+                  <span>{t('推送到虚拟麦克风')}</span>
                 </label>
               </section>
               <section className="set-card">
-                <h3>音量与延迟</h3>
+                <h3>{t('音量与延迟')}</h3>
                 <Slider
-                  label="输入增益"
+                  label={t('输入增益')}
                   value={s.inputGain}
                   unit="%"
                   onChange={(v) => set({ inputGain: v })}
                 />
                 <Slider
-                  label="输出音量"
+                  label={t('输出音量')}
                   value={s.outputVolume}
                   unit="%"
                   onChange={(v) => set({ outputVolume: v })}
                 />
                 <Slider
-                  label="听自己音量"
+                  label={t('听自己音量')}
                   value={s.hearVolume}
                   unit="%"
                   onChange={(v) => set({ hearVolume: v })}
@@ -1103,7 +1113,7 @@ function App(): React.JSX.Element {
                       className={s.latency === l ? 'active' : ''}
                       onClick={() => set({ latency: l })}
                     >
-                      {{ low: '低延迟', balanced: '均衡', stable: '高稳定' }[l]}
+                      {t({ low: '低延迟', balanced: '均衡', stable: '高稳定' }[l])}
                     </button>
                   ))}
                 </div>
@@ -1113,7 +1123,7 @@ function App(): React.JSX.Element {
                     checked={s.noiseReduction}
                     onChange={(e) => set({ noiseReduction: e.target.checked })}
                   />
-                  降噪
+                  {t('降噪')}
                 </label>
               </section>
             </div>
@@ -1126,10 +1136,10 @@ function App(): React.JSX.Element {
         >
           <div className="insp-inner">
             <div className="ptabs">
-              <span className="ptitle">调音</span>
+              <span className="ptitle">{t('调音')}</span>
               <button
                 className="ghost icon"
-                title="收起（T）"
+                title={t('收起（T）')}
                 onClick={() => set({ panelOpen: false })}
               >
                 ✕
@@ -1141,52 +1151,52 @@ function App(): React.JSX.Element {
                 <div className="insp-head">
                   <div className="avatar">{voice.emoji}</div>
                   <div className="insp-title">
-                    <div className="insp-name">{voice.name}</div>
+                    <div className="insp-name">{t(voice.name)}</div>
                     <div className="hint">
-                      {voice.custom ? '我的声音' : voice.category}
-                      {modified ? ' · 已修改' : ''}
+                      {voice.custom ? t('我的声音') : t(voice.category)}
+                      {modified ? ` · ${t('已修改')}` : ''}
                     </div>
                   </div>
                   <button
                     className={`pin ${slotOf(voice.id) >= 0 ? 'on' : ''}`}
-                    title="固定到快捷栏"
+                    title={t('固定到快捷栏')}
                     onClick={togglePin}
                   >
                     📌
                   </button>
                 </div>
                 <Slider
-                  label="音调"
+                  label={t('音调')}
                   value={params.pitch}
                   min={-12}
                   max={12}
                   onChange={up('pitch')}
                 />
                 <Slider
-                  label="音色（男 ↔ 女）"
+                  label={t('音色（男 ↔ 女）')}
                   value={params.formant}
                   min={-100}
                   max={100}
                   onChange={up('formant')}
                 />
-                <Slider label="混响" value={params.reverb} onChange={up('reverb')} />
-                <Slider label="回声" value={params.echo} onChange={up('echo')} />
-                <Slider label="失真" value={params.distortion} onChange={up('distortion')} />
+                <Slider label={t('混响')} value={params.reverb} onChange={up('reverb')} />
+                <Slider label={t('回声')} value={params.echo} onChange={up('echo')} />
+                <Slider label={t('失真')} value={params.distortion} onChange={up('distortion')} />
                 <div className="insp-actions">
                   {saving ? (
                     <>
                       <input
                         className="text-input"
-                        placeholder="声音名称"
+                        placeholder={t('声音名称')}
                         value={saveName}
                         autoFocus
                         onChange={(e) => setSaveName(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && saveVoice()}
                       />
                       <button className="primary" disabled={!saveName.trim()} onClick={saveVoice}>
-                        保存
+                        {t('保存')}
                       </button>
-                      <button onClick={() => setSaving(false)}>取消</button>
+                      <button onClick={() => setSaving(false)}>{t('取消')}</button>
                     </>
                   ) : (
                     <>
@@ -1194,12 +1204,12 @@ function App(): React.JSX.Element {
                         disabled={!modified}
                         onClick={() => {
                           set({ tweaks: { ...s.tweaks, [voice.id]: undefined } })
-                          say('已恢复预设')
+                          say(t('已恢复预设'))
                         }}
                       >
-                        恢复预设
+                        {t('恢复预设')}
                       </button>
-                      <button onClick={() => setSaving(true)}>另存为</button>
+                      <button onClick={() => setSaving(true)}>{t('另存为')}</button>
                       {voice.custom && (
                         <button
                           onClick={() => {
@@ -1208,10 +1218,10 @@ function App(): React.JSX.Element {
                               pins: s.pins.map((p) => (p === voice.id ? '' : p)),
                               voiceId: 'original'
                             })
-                            say('已删除')
+                            say(t('已删除'))
                           }}
                         >
-                          删除
+                          {t('删除')}
                         </button>
                       )}
                     </>
@@ -1226,7 +1236,7 @@ function App(): React.JSX.Element {
       {['files', 'shortcuts', 'settings', 'about'].includes(view) && !barPeek && (
         <button
           className={`bar-mini ${isLive ? 'live' : ''}`}
-          title="展开控制条"
+          title={t('展开控制条')}
           onClick={() => setBarPeek(true)}
         >
           {voice.emoji}
@@ -1239,7 +1249,7 @@ function App(): React.JSX.Element {
         <button
           className={`bar-btn ${s.muted ? 'off' : ''}`}
           onClick={toggleMute}
-          title="静音（M）"
+          title={t('静音（M）')}
         >
           {s.muted ? (
             <svg {...ICON}>
@@ -1259,14 +1269,14 @@ function App(): React.JSX.Element {
           style={{ ['--lv' as string]: level }}
           onClick={toggleLive}
           onWheel={(e) => step(e.deltaY > 0 ? 1 : -1)}
-          title="开/关变声（空格），滚轮切换声音"
+          title={t('开/关变声（空格），滚轮切换声音')}
         >
           <span className="bar-face">{voice.emoji}</span>
         </button>
         <button
           className={`bar-btn ${s.hearMyself ? 'on' : ''}`}
           onClick={() => set({ hearMyself: !s.hearMyself })}
-          title="听自己（H）"
+          title={t('听自己（H）')}
         >
           <svg {...ICON}>
             <path d="M4 14v-2a8 8 0 0 1 16 0v2" />
@@ -1277,7 +1287,7 @@ function App(): React.JSX.Element {
         <button
           className={`bar-btn small ${devMenu ? 'on' : ''}`}
           onClick={() => setDevMenu((v) => !v)}
-          title="输入 / 输出设置"
+          title={t('输入 / 输出设置')}
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
             <path
@@ -1292,28 +1302,28 @@ function App(): React.JSX.Element {
         {devMenu && (
           <div className="dev-menu">
             <label className="device">
-              <span>输入 / 麦克风</span>
+              <span>{t('输入 / 麦克风')}</span>
               <select value={s.inputDevice} onChange={(e) => set({ inputDevice: e.target.value })}>
-                <option value="">系统默认</option>
+                <option value="">{t('系统默认')}</option>
                 {inputs.map((d) => (
                   <option key={d.name}>{d.name}</option>
                 ))}
               </select>
             </label>
             <label className="device">
-              <span>输出 / 耳机</span>
+              <span>{t('输出 / 耳机')}</span>
               <select
                 value={s.outputDevice}
                 onChange={(e) => set({ outputDevice: e.target.value })}
               >
-                <option value="">系统默认</option>
+                <option value="">{t('系统默认')}</option>
                 {outputs.map((d) => (
                   <option key={d.name}>{d.name}</option>
                 ))}
               </select>
             </label>
             <Slider
-              label="听自己音量"
+              label={t('听自己音量')}
               value={s.hearVolume}
               unit="%"
               onChange={(v) => set({ hearVolume: v })}
@@ -1325,7 +1335,7 @@ function App(): React.JSX.Element {
                 set({ panelOpen: true })
               }}
             >
-              声音调节 ›
+              {t('声音调节 ›')}
             </button>
             <button
               className="dev-more"
@@ -1334,7 +1344,7 @@ function App(): React.JSX.Element {
                 setView('settings')
               }}
             >
-              更多音频设置 ⚙
+              {t('更多音频设置 ⚙')}
             </button>
           </div>
         )}
@@ -1343,22 +1353,22 @@ function App(): React.JSX.Element {
       {sfxOpen && (
         <div className="scrim" onMouseDown={() => setSfxOpen(false)}>
           <div className="sfx-modal" onMouseDown={(e) => e.stopPropagation()}>
-            <button className="sfx-close" title="关闭" onClick={() => setSfxOpen(false)}>
+            <button className="sfx-close" title={t('关闭')} onClick={() => setSfxOpen(false)}>
               ×
             </button>
-            <h2>AI 生成音效</h2>
-            <p className="sfx-hint">用一句话描述你想要的声音，生成后会保存在“我的”。</p>
+            <h2>{t('AI 生成音效')}</h2>
+            <p className="sfx-hint">{t('用一句话描述你想要的声音，生成后会保存在“我的”。')}</p>
             <textarea
               autoFocus
               rows={4}
               value={sfxPrompt}
               maxLength={200}
               disabled={sfxBusy}
-              placeholder="例如：雷雨交加，远处有雷声"
+              placeholder={t('例如：雷雨交加，远处有雷声')}
               onChange={(e) => setSfxPrompt(e.target.value)}
             />
             <label className="sfx-dur">
-              <span>时长</span>
+              <span>{t('时长')}</span>
               <input
                 type="range"
                 min={1}
@@ -1368,14 +1378,14 @@ function App(): React.JSX.Element {
                 style={{ '--pct': `${((sfxDur - 1) / 29) * 100}%` } as React.CSSProperties}
                 onChange={(e) => setSfxDur(Number(e.target.value))}
               />
-              <b>{sfxDur} 秒</b>
+              <b>{t('{n} 秒', { n: sfxDur })}</b>
             </label>
             <button
               className="sfx-submit"
               disabled={sfxBusy || !sfxPrompt.trim()}
               onClick={() => void generateSfx()}
             >
-              {sfxBusy ? '生成中，请稍候…' : '开始生成'}
+              {sfxBusy ? t('生成中，请稍候…') : t('开始生成')}
             </button>
           </div>
         </div>
@@ -1387,7 +1397,7 @@ function App(): React.JSX.Element {
           onSaved={(has) => {
             setHasKey(has)
             setKeyOpen(false)
-            say(has ? 'API Key 已保存' : 'API Key 已清除')
+            say(t(has ? 'API Key 已保存' : 'API Key 已清除'))
           }}
         />
       )}

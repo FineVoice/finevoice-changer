@@ -28,7 +28,7 @@ export function registerVcable(): void {
       await rm(dir, { recursive: true, force: true })
       await mkdir(dir, { recursive: true })
       const res = await fetch(PACK_URL)
-      if (!res.ok) return `下载失败（HTTP ${res.status}）`
+      if (!res.ok) return '下载失败'
       const zip = join(dir, 'pack.zip')
       await writeFile(zip, Buffer.from(await res.arrayBuffer()))
       await expand(zip, dir)

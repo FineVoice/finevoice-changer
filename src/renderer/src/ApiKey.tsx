@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { t } from './i18n'
 
 export function ApiKeyModal(props: {
   hasKey: boolean
@@ -10,7 +11,7 @@ export function ApiKeyModal(props: {
 
   const save = async (key: string): Promise<void> => {
     const err = await window.api.apiKeySet(key)
-    if (err) return setError(err)
+    if (err) return setError(t(err))
     props.onSaved(!!key.trim())
   }
 
@@ -29,14 +30,14 @@ export function ApiKeyModal(props: {
         </button>
         <h2>FineVoice API Key</h2>
         <p className="sfx-hint">
-          用于 AI 生成音效。Key 仅加密保存在本机，不会上传到其他地方。
-          {props.hasKey && '当前已配置 Key，重新填写将覆盖。'}
+          {t('用于 AI 生成音效。Key 仅加密保存在本机，不会上传到其他地方。')}
+          {props.hasKey && t('当前已配置 Key，重新填写将覆盖。')}
         </p>
         <input
           type="password"
           autoFocus
           autoComplete="off"
-          placeholder="粘贴你的 API Key"
+          placeholder={t('粘贴你的 API Key')}
           value={value}
           onChange={(e) => {
             setValue(e.target.value)
@@ -45,11 +46,11 @@ export function ApiKeyModal(props: {
         />
         {error && <p className="sfx-hint">{error}</p>}
         <button type="submit" className="sfx-submit" disabled={!value.trim()}>
-          保存
+          {t('保存')}
         </button>
         {props.hasKey && (
           <button type="button" className="dev-more" onClick={() => void save('')}>
-            清除已保存的 Key
+            {t('清除已保存的 Key')}
           </button>
         )}
       </form>

@@ -21,6 +21,10 @@ const api = {
   engineSet: (s: unknown): Promise<void> => ipcRenderer.invoke('engine:set', s),
   engineStatus: (): Promise<{ level: number; notches: number }> =>
     ipcRenderer.invoke('engine:status'),
+  fileProcess: (samples: Uint8Array, sampleRate: number, s: unknown): Promise<Uint8Array> =>
+    ipcRenderer.invoke('file:process', samples, sampleRate, s),
+  fileSave: (name: string, data: Uint8Array): Promise<string> =>
+    ipcRenderer.invoke('file:save', name, data),
   apiKeyHas: (): Promise<boolean> => ipcRenderer.invoke('apikey:has'),
   apiKeySet: (key: string): Promise<string> => ipcRenderer.invoke('apikey:set', key),
   sfxGenerate: (prompt: string, duration: number): Promise<unknown> =>

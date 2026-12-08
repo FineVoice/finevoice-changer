@@ -1,0 +1,412 @@
+// UI strings use the Chinese source text as the key. Chinese returns the key itself;
+// every other language looks it up in TABLE as [English, Spanish, Japanese].
+export type Lang = 'en' | 'zh' | 'es' | 'ja'
+
+export const LANGUAGES: { id: Lang; label: string }[] = [
+  { id: 'en', label: 'English' },
+  { id: 'zh', label: '中文' },
+  { id: 'es', label: 'Español' },
+  { id: 'ja', label: '日本語' }
+]
+
+const INDEX: Record<Exclude<Lang, 'zh'>, number> = { en: 0, es: 1, ja: 2 }
+
+type Entry = [en: string, es: string, ja: string]
+
+const TABLE: Record<string, Entry> = {
+  // navigation & general
+  '声音': ['Voices', 'Voces', 'ボイス'],
+  '音效板': ['Soundboard', 'Panel de sonidos', 'サウンドボード'],
+  '文件变声': ['File Voice', 'Voz de archivo', 'ファイル変換'],
+  '快捷键': ['Shortcuts', 'Atajos', 'ショートカット'],
+  '设置': ['Settings', 'Ajustes', '設定'],
+  '关于我们': ['About', 'Acerca de', '概要'],
+  '通知': ['Notifications', 'Notificaciones', 'お知らせ'],
+  '帮助': ['Help', 'Ayuda', 'ヘルプ'],
+  '加入 Discord 社区': ['Join our Discord', 'Únete a Discord', 'Discord コミュニティに参加'],
+  '欢迎使用 FineVoice Changer。暂无新消息。': [
+    'Welcome to FineVoice Changer. No new messages.',
+    'Te damos la bienvenida a FineVoice Changer. No hay mensajes nuevos.',
+    'FineVoice Changer へようこそ。新しいお知らせはありません。'
+  ],
+  '搜索声音': ['Search voices', 'Buscar voces', 'ボイスを検索'],
+  '搜索声音（Ctrl+F）': ['Search voices (Ctrl+F)', 'Buscar voces (Ctrl+F)', 'ボイスを検索 (Ctrl+F)'],
+  '搜索': ['Search', 'Buscar', '検索'],
+  '保存': ['Save', 'Guardar', '保存'],
+  '取消': ['Cancel', 'Cancelar', 'キャンセル'],
+  '删除': ['Delete', 'Eliminar', '削除'],
+  '关闭': ['Close', 'Cerrar', '閉じる'],
+  '移除': ['Remove', 'Quitar', '削除'],
+  '语言': ['Language', 'Idioma', '言語'],
+  '选择界面语言': ['Choose the interface language', 'Elige el idioma de la interfaz', '表示言語を選択します'],
+  'API Key': ['API Key', 'API Key', 'API キー'],
+
+  // categories
+  '全部': ['All', 'Todos', 'すべて'],
+  '我的': ['Mine', 'Mis voces', 'マイボイス'],
+  '角色': ['Characters', 'Personajes', 'キャラクター'],
+  '搞怪': ['Funny', 'Divertidas', 'おもしろ'],
+  '深沉': ['Deep', 'Graves', '低音'],
+  '高音': ['High', 'Agudas', '高音'],
+  '机械': ['Robotic', 'Robóticas', 'メカ'],
+  '环境': ['Ambient', 'Ambiente', '環境'],
+  '热门': ['Popular', 'Populares', '人気'],
+  '游戏': ['Gaming', 'Juegos', 'ゲーム'],
+  '动物': ['Animals', 'Animales', '動物'],
+  '我的声音': ['My voice', 'Mi voz', 'マイボイス'],
+  'AI 生成': ['AI generated', 'Generado con IA', 'AI 生成'],
+
+  // voices
+  '原声': ['Original', 'Original', 'オリジナル'],
+  '战术耳麦': ['Tactical Headset', 'Auricular táctico', 'タクティカルヘッドセット'],
+  '扩音喇叭': ['Loudspeaker', 'Megáfono', '拡声器'],
+  '电台': ['Radio', 'Radio', 'ラジオ'],
+  '少女': ['Young Girl', 'Chica joven', '少女'],
+  '小孩': ['Kid', 'Niño', '子ども'],
+  '老人': ['Old Man', 'Anciano', 'おじいさん'],
+  '反派': ['Villain', 'Villano', '悪役'],
+  '花栗鼠': ['Chipmunk', 'Ardilla', 'シマリス'],
+  '外星人': ['Alien', 'Alienígena', '宇宙人'],
+  '香蕉': ['Banana', 'Plátano', 'バナナ'],
+  '低沉大叔': ['Deep Uncle', 'Voz grave', '渋いおじさん'],
+  '怪兽': ['Monster', 'Monstruo', '怪獣'],
+  '旁白': ['Narrator', 'Narrador', 'ナレーター'],
+  '精灵': ['Fairy', 'Hada', '妖精'],
+  '机器人': ['Robot', 'Robot', 'ロボット'],
+  '半机械': ['Cyborg', 'Cíborg', 'サイボーグ'],
+  '山洞': ['Cave', 'Cueva', '洞窟'],
+  '大厅': ['Hall', 'Sala', 'ホール'],
+
+  // sounds
+  '掌声': ['Applause', 'Aplausos', '拍手'],
+  '笑声': ['Laughter', 'Risas', '笑い声'],
+  '鼓点': ['Drum', 'Tambor', 'ドラム'],
+  '喇叭': ['Horn', 'Bocina', 'ホーン'],
+  '铃声': ['Bell', 'Campana', 'ベル'],
+  '哇': ['Wow', 'Guau', 'ワオ'],
+  '失败': ['Fail', 'Fallo', '失敗'],
+  '胜利': ['Victory', 'Victoria', '勝利'],
+
+  // status toasts
+  '已暂停': ['Paused', 'En pausa', '一時停止しました'],
+  '变声已开启': ['Voice changer on', 'Cambio de voz activado', 'ボイスチェンジを開始しました'],
+  '麦克风已开启': ['Microphone on', 'Micrófono activado', 'マイクをオンにしました'],
+  '麦克风已静音': ['Microphone muted', 'Micrófono silenciado', 'マイクをミュートしました'],
+  '变声引擎启动失败：{err}': [
+    'Failed to start the voice engine: {err}',
+    'No se pudo iniciar el motor de voz: {err}',
+    'ボイスエンジンを起動できませんでした：{err}'
+  ],
+  '正在使用扬声器，建议戴耳机，避免麦克风收到输出产生啸叫': [
+    'Using speakers. Wear headphones to avoid feedback from the microphone.',
+    'Estás usando altavoces. Usa auriculares para evitar acoples con el micrófono.',
+    'スピーカーを使用中です。ハウリングを防ぐためヘッドホンの使用をおすすめします'
+  ],
+  '检测到啸叫，已自动抑制': [
+    'Feedback detected and suppressed automatically',
+    'Se detectó un acople y se suprimió automáticamente',
+    'ハウリングを検出し、自動で抑制しました'
+  ],
+  '已从快捷栏移除': ['Removed from the quick bar', 'Quitado de la barra rápida', 'クイックバーから外しました'],
+  '已固定到小键盘 {slot}': ['Pinned to numpad {slot}', 'Fijado en el teclado numérico {slot}', 'テンキー {slot} に割り当てました'],
+  '音效文件丢失': ['Sound file is missing', 'Falta el archivo de sonido', 'サウンドファイルが見つかりません'],
+  '音效无法播放': ['Unable to play this sound', 'No se puede reproducir el sonido', 'サウンドを再生できません'],
+  '音效已生成': ['Sound effect generated', 'Efecto de sonido generado', 'サウンドエフェクトを生成しました'],
+  '已保存：{name}': ['Saved: {name}', 'Guardado: {name}', '保存しました：{name}'],
+  '快捷键已清除': ['Shortcut cleared', 'Atajo eliminado', 'ショートカットを解除しました'],
+  '该按键已被占用，请换一个': [
+    'That key is already in use. Pick another one.',
+    'Esa tecla ya está en uso. Elige otra.',
+    'このキーは使用中です。別のキーを選んでください'
+  ],
+  '快捷键已设为 {key}': ['Shortcut set to {key}', 'Atajo asignado a {key}', 'ショートカットを {key} に設定しました'],
+  '快捷键被其他程序占用：{keys}': [
+    'Shortcuts taken by another app: {keys}',
+    'Atajos ocupados por otra aplicación: {keys}',
+    '他のアプリがショートカットを使用中：{keys}'
+  ],
+  '已恢复预设': ['Preset restored', 'Preajuste restaurado', 'プリセットに戻しました'],
+  '已删除': ['Deleted', 'Eliminado', '削除しました'],
+  '已修改': ['modified', 'modificado', '変更済み'],
+  '没有匹配的声音': ['No matching voices', 'No hay voces que coincidan', '一致するボイスがありません'],
+  '调好参数后，点「另存为」保存你的声音': [
+    'Tweak the parameters, then click "Save as" to keep your voice',
+    'Ajusta los parámetros y pulsa «Guardar como» para conservar tu voz',
+    'パラメータを調整して「名前を付けて保存」でマイボイスに追加できます'
+  ],
+
+  // shortcuts view
+  '声音预设（小键盘）': ['Voice presets (numpad)', 'Preajustes de voz (teclado numérico)', 'ボイスプリセット（テンキー）'],
+  '把常用的声音固定到小键盘的 0-9、Del、Enter 这 12 个按键上，在任何页面按对应按键即可切换，布局与实际小键盘一致。': [
+    'Pin your favorite voices to the 12 numpad keys (0-9, Del, Enter). Press the matching key on any page to switch voices. The layout mirrors a real numpad.',
+    'Fija tus voces favoritas en las 12 teclas del teclado numérico (0-9, Supr, Intro). Pulsa la tecla correspondiente en cualquier página para cambiar de voz. La disposición es la de un teclado numérico real.',
+    'よく使うボイスをテンキーの 12 個のキー（0-9、Del、Enter）に割り当てます。どの画面でも対応するキーを押すと切り替わります。配置は実際のテンキーと同じです。'
+  ],
+  '未设置': ['Not set', 'Sin asignar', '未設定'],
+  '选择小键盘 {slot} 的声音': ['Choose a voice for numpad {slot}', 'Elige una voz para el teclado numérico {slot}', 'テンキー {slot} のボイスを選択'],
+  '清除此按键': ['Clear this key', 'Borrar esta tecla', 'このキーを解除'],
+  '游戏中使用': ['Use in games', 'Usar en juegos', 'ゲーム中に使う'],
+  '开启后，窗口在后台或游戏全屏时也能切换声音。为避免和游戏按键冲突，需要同时按住修饰键，且只有已设置的按键会被占用，音效板和 AI 音效的字母键同样需要修饰键（如 {mod}+Q）。': [
+    'When enabled, you can switch voices even while the window is in the background or a game is fullscreen. To avoid clashing with game keys, a modifier key must be held, and only keys you have set are taken. Soundboard and AI sound letter keys also need the modifier (e.g. {mod}+Q).',
+    'Al activarlo, puedes cambiar de voz aunque la ventana esté en segundo plano o haya un juego a pantalla completa. Para no chocar con las teclas del juego, hay que mantener pulsada una tecla modificadora, y solo se ocupan las teclas que hayas asignado. Las letras del panel de sonidos y de los sonidos con IA también requieren el modificador (p. ej. {mod}+Q).',
+    '有効にすると、ウィンドウがバックグラウンドでもゲームが全画面でもボイスを切り替えられます。ゲームのキーと競合しないよう修飾キーの同時押しが必要で、設定したキーだけが使用されます。サウンドボードと AI サウンドの文字キーにも修飾キーが必要です（例：{mod}+Q）。'
+  ],
+  '启用全局快捷键': ['Enable global shortcuts', 'Activar atajos globales', 'グローバルショートカットを有効にする'],
+  '修饰键': ['Modifier key', 'Tecla modificadora', '修飾キー'],
+  '例如 {mod}+小键盘 1': ['e.g. {mod}+Numpad 1', 'p. ej. {mod}+Teclado numérico 1', '例：{mod}+テンキー 1'],
+  '音效板快捷键': ['Soundboard shortcuts', 'Atajos del panel de sonidos', 'サウンドボードのショートカット'],
+  '点击按键后按下新按键进行修改，Backspace 清除，Esc 取消。': [
+    'Click a key, then press the new key to change it. Backspace clears, Esc cancels.',
+    'Haz clic en una tecla y pulsa la nueva para cambiarla. Retroceso la borra y Esc cancela.',
+    'キーをクリックして新しいキーを押すと変更できます。Backspace で解除、Esc でキャンセル。'
+  ],
+  '点击设置快捷键': ['Click to set a shortcut', 'Haz clic para asignar un atajo', 'クリックしてショートカットを設定'],
+  '按键…': ['Press a key…', 'Pulsa una tecla…', 'キーを押す…'],
+  '快捷键说明': ['Shortcut reference', 'Referencia de atajos', 'ショートカット一覧'],
+  '开/关变声': ['Toggle voice changer', 'Activar/desactivar cambio de voz', 'ボイスチェンジのオン/オフ'],
+  '小键盘': ['Numpad', 'Teclado numérico', 'テンキー'],
+  '切换已固定（📌）的声音': ['Switch to a pinned (📌) voice', 'Cambiar a una voz fijada (📌)', '固定（📌）したボイスに切り替え'],
+  '上/下一个声音': ['Previous / next voice', 'Voz anterior / siguiente', '前 / 次のボイス'],
+  '静音': ['Mute', 'Silenciar', 'ミュート'],
+  '听自己': ['Hear yourself', 'Escucharte', 'モニター'],
+  '显示/隐藏调音面板': ['Show/hide tuning panel', 'Mostrar/ocultar panel de ajuste', '調整パネルの表示/非表示'],
+  '声音/音效板': ['Voices / Soundboard', 'Voces / Panel de sonidos', 'ボイス / サウンドボード'],
+  '音效': ['Sounds', 'Sonidos', 'サウンド'],
+
+  // soundboard & AI sfx
+  '生成中…': ['Generating…', 'Generando…', '生成中…'],
+  '✨ AI 生成音效': ['✨ Generate AI sound', '✨ Generar sonido con IA', '✨ AI でサウンド生成'],
+  'AI 生成音效': ['Generate AI sound', 'Generar sonido con IA', 'AI サウンド生成'],
+  '用一句话描述你想要的声音，生成后会保存在“我的”。': [
+    'Describe the sound you want in one sentence. It will be saved under "Mine".',
+    'Describe el sonido que quieres en una frase. Se guardará en «Mis voces».',
+    '欲しいサウンドを一文で説明してください。生成後は「マイボイス」に保存されます。'
+  ],
+  '例如：雷雨交加，远处有雷声': [
+    'e.g. A thunderstorm with distant thunder',
+    'p. ej. Tormenta con truenos a lo lejos',
+    '例：遠くで雷が鳴る雷雨'
+  ],
+  '时长': ['Duration', 'Duración', '長さ'],
+  '{n} 秒': ['{n} s', '{n} s', '{n} 秒'],
+  '开始生成': ['Generate', 'Generar', '生成する'],
+  '生成中，请稍候…': ['Generating, please wait…', 'Generando, espera un momento…', '生成中です。しばらくお待ちください…'],
+
+  // audio settings
+  '音频设备': ['Audio devices', 'Dispositivos de audio', 'オーディオデバイス'],
+  '输入（麦克风）': ['Input (microphone)', 'Entrada (micrófono)', '入力（マイク）'],
+  '输出（耳机 / 扬声器）': ['Output (headphones / speakers)', 'Salida (auriculares / altavoces)', '出力（ヘッドホン / スピーカー）'],
+  '系统默认': ['System default', 'Predeterminado del sistema', 'システムの既定'],
+  '在游戏或 Discord 里，把麦克风选为 FineVoice 虚拟麦克风。': [
+    'In games or Discord, select the FineVoice virtual microphone as your mic.',
+    'En juegos o Discord, elige el micrófono virtual de FineVoice como micrófono.',
+    'ゲームや Discord では、マイクに FineVoice 仮想マイクを選択してください。'
+  ],
+  '虚拟麦克风': ['Virtual microphone', 'Micrófono virtual', '仮想マイク'],
+  '把变声后的声音送入 VB-Cable 虚拟声卡，其他软件就能把它当作麦克风使用。': [
+    'Send the changed voice into the VB-Cable virtual audio device so other apps can use it as a microphone.',
+    'Envía la voz modificada al dispositivo de audio virtual VB-Cable para que otras aplicaciones la usen como micrófono.',
+    '変換後の声を VB-Cable 仮想サウンドカードへ送り、他のアプリからマイクとして使えるようにします。'
+  ],
+  '点“下载并安装 VB-Cable”（免费，来自 VB-Audio 官网），在弹出的安装程序里选 Install Driver，完成后重启电脑，再点“重新检测”。': [
+    'Click "Download and install VB-Cable" (free, from the VB-Audio website), choose Install Driver in the installer, restart your PC, then click "Detect again".',
+    'Pulsa «Descargar e instalar VB-Cable» (gratis, del sitio de VB-Audio), elige Install Driver en el instalador, reinicia el PC y pulsa «Detectar de nuevo».',
+    '「VB-Cable をダウンロードしてインストール」（無料・VB-Audio 公式）をクリックし、インストーラーで Install Driver を選択、PC を再起動してから「再検出」をクリックします。'
+  ],
+  '开启下方“推送到虚拟麦克风”。': [
+    'Turn on "Send to virtual microphone" below.',
+    'Activa «Enviar al micrófono virtual» más abajo.',
+    '下の「仮想マイクに送信」をオンにします。'
+  ],
+  '在 Discord、游戏、会议软件里把麦克风选为': [
+    'In Discord, games, or meeting apps, select this as your microphone:',
+    'En Discord, juegos o apps de reuniones, elige como micrófono:',
+    'Discord・ゲーム・会議アプリでマイクに次を選択します：'
+  ],
+  '“输出”选你的耳机；想听自己时打开“听自己”。': [
+    'Choose your headphones as "Output"; turn on "Hear yourself" to monitor your voice.',
+    'Elige tus auriculares en «Salida»; activa «Escucharte» para oírte.',
+    '「出力」にヘッドホンを選択し、自分の声を聞くときは「モニター」をオンにします。'
+  ],
+  '已检测到：{name}': ['Detected: {name}', 'Detectado: {name}', '検出しました：{name}'],
+  '未检测到 VB-Cable': ['VB-Cable not detected', 'VB-Cable no detectado', 'VB-Cable が見つかりません'],
+  '重新检测': ['Detect again', 'Detectar de nuevo', '再検出'],
+  '正在从 VB-Audio 官网下载…': ['Downloading from the VB-Audio website…', 'Descargando desde el sitio de VB-Audio…', 'VB-Audio 公式サイトからダウンロード中…'],
+  '安装程序已启动，安装完成后重启电脑': [
+    'Installer started. Restart your PC after the installation finishes.',
+    'Instalador iniciado. Reinicia el PC cuando termine la instalación.',
+    'インストーラーを起動しました。完了後に PC を再起動してください'
+  ],
+  '下载中…': ['Downloading…', 'Descargando…', 'ダウンロード中…'],
+  '下载并安装 VB-Cable': ['Download and install VB-Cable', 'Descargar e instalar VB-Cable', 'VB-Cable をダウンロードしてインストール'],
+  '推送到虚拟麦克风': ['Send to virtual microphone', 'Enviar al micrófono virtual', '仮想マイクに送信'],
+  '音量与延迟': ['Volume & latency', 'Volumen y latencia', '音量と遅延'],
+  '输入增益': ['Input gain', 'Ganancia de entrada', '入力ゲイン'],
+  '输出音量': ['Output volume', 'Volumen de salida', '出力音量'],
+  '听自己音量': ['Monitor volume', 'Volumen de escucha', 'モニター音量'],
+  '低延迟': ['Low latency', 'Baja latencia', '低遅延'],
+  '均衡': ['Balanced', 'Equilibrado', 'バランス'],
+  '高稳定': ['High stability', 'Alta estabilidad', '高安定'],
+  '降噪': ['Noise reduction', 'Reducción de ruido', 'ノイズ除去'],
+
+  // inspector & bar
+  '调音': ['Tune', 'Ajustes', '調整'],
+  '收起（T）': ['Collapse (T)', 'Contraer (T)', '閉じる (T)'],
+  '固定到快捷栏': ['Pin to quick bar', 'Fijar en la barra rápida', 'クイックバーに固定'],
+  '音调': ['Pitch', 'Tono', 'ピッチ'],
+  '音色（男 ↔ 女）': ['Timbre (male ↔ female)', 'Timbre (masculino ↔ femenino)', '音色（男 ↔ 女）'],
+  '混响': ['Reverb', 'Reverberación', 'リバーブ'],
+  '回声': ['Echo', 'Eco', 'エコー'],
+  '失真': ['Distortion', 'Distorsión', 'ディストーション'],
+  '声音名称': ['Voice name', 'Nombre de la voz', 'ボイス名'],
+  '另存为': ['Save as', 'Guardar como', '名前を付けて保存'],
+  '恢复预设': ['Restore preset', 'Restaurar preajuste', 'プリセットに戻す'],
+  '展开控制条': ['Expand control bar', 'Expandir barra de control', 'コントロールバーを開く'],
+  '静音（M）': ['Mute (M)', 'Silenciar (M)', 'ミュート (M)'],
+  '开/关变声（空格），滚轮切换声音': [
+    'Toggle voice changer (Space); scroll to switch voices',
+    'Activar/desactivar (Espacio); usa la rueda para cambiar de voz',
+    'ボイスチェンジのオン/オフ（スペース）、ホイールでボイス切替'
+  ],
+  '听自己（H）': ['Hear yourself (H)', 'Escucharte (H)', 'モニター (H)'],
+  '输入 / 输出设置': ['Input / output settings', 'Ajustes de entrada / salida', '入力 / 出力設定'],
+  '输入 / 麦克风': ['Input / microphone', 'Entrada / micrófono', '入力 / マイク'],
+  '输出 / 耳机': ['Output / headphones', 'Salida / auriculares', '出力 / ヘッドホン'],
+  '声音调节 ›': ['Voice tuning ›', 'Ajuste de voz ›', 'ボイス調整 ›'],
+  '更多音频设置 ⚙': ['More audio settings ⚙', 'Más ajustes de audio ⚙', 'その他のオーディオ設定 ⚙'],
+
+  // file voice
+  '变声文件': ['Convert file', 'Convertir archivo', 'ファイル変換'],
+  '选择处理方式': ['Choose how to process', 'Elige cómo procesar', '処理方法を選択'],
+  '本地模型': ['Local model', 'Modelo local', 'ローカルモデル'],
+  '在线 FineVoice': ['FineVoice online', 'FineVoice en línea', 'FineVoice オンライン'],
+  '在本机运行模型，文件不会上传，速度取决于你的电脑性能。': [
+    'Runs the model on this computer. Files are not uploaded; speed depends on your hardware.',
+    'Ejecuta el modelo en este equipo. Los archivos no se suben; la velocidad depende de tu hardware.',
+    'このパソコン上でモデルを実行します。ファイルはアップロードされず、速度はパソコンの性能によります。'
+  ],
+  '使用 FineVoice 云端服务，处理更快，需要填写 FineVoice API Key。': [
+    'Uses the FineVoice cloud service for faster processing. Requires a FineVoice API Key.',
+    'Usa el servicio en la nube de FineVoice para procesar más rápido. Requiere una API Key de FineVoice.',
+    'FineVoice クラウドサービスで高速に処理します。FineVoice API キーが必要です。'
+  ],
+  '1. 选择音频': ['1. Choose audio', '1. Elige el audio', '1. 音声を選択'],
+  '2. 选择声音': ['2. Choose a voice', '2. Elige una voz', '2. ボイスを選択'],
+  '3. 参数': ['3. Parameters', '3. Parámetros', '3. パラメータ'],
+  '拖入音频文件，或点击选择': ['Drop an audio file, or click to choose', 'Suelta un archivo de audio o haz clic para elegir', '音声ファイルをドロップ、またはクリックして選択'],
+  '点击更换': ['click to change', 'clic para cambiar', 'クリックして変更'],
+  '支持 MP3 / WAV / M4A / FLAC / MP4，最长 10 分钟': [
+    'MP3 / WAV / M4A / FLAC / MP4 supported, up to 10 minutes',
+    'Admite MP3 / WAV / M4A / FLAC / MP4, hasta 10 minutos',
+    'MP3 / WAV / M4A / FLAC / MP4 に対応、最長 10 分'
+  ],
+  '输出格式': ['Output format', 'Formato de salida', '出力形式'],
+  '开始转换': ['Start converting', 'Iniciar conversión', '変換開始'],
+  '半音': ['semitones', 'semitonos', '半音'],
+  '正在转换…': ['Converting…', 'Convirtiendo…', '変換中…'],
+  '已保存：{path}': ['Saved: {path}', 'Guardado: {path}', '保存しました：{path}'],
+  '已取消': ['Cancelled', 'Cancelado', 'キャンセルしました'],
+  '文件过长，最长 10 分钟': [
+    'File too long (max 10 minutes)',
+    'Archivo demasiado largo (máx. 10 minutos)',
+    'ファイルが長すぎます（最長10分）'
+  ],
+  '无法读取该音频文件': [
+    'Could not read this audio file',
+    'No se pudo leer este archivo de audio',
+    'この音声ファイルを読み込めません'
+  ],
+  '额外音调': ['Extra pitch', 'Tono extra', '追加ピッチ'],
+  '输出格式：WAV': ['Output format: WAV', 'Formato de salida: WAV', '出力形式：WAV'],
+  '音频文件': ['an audio file', 'un archivo de audio', '音声ファイル'],
+  '请先选择{what}': ['Please choose {what} first', 'Primero elige {what}', '先に{what}を選択してください'],
+  '该功能即将上线': ['Coming soon', 'Próximamente', 'この機能は近日公開予定です'],
+
+  // about
+  '实时变声': ['Real-time voice changing', 'Cambio de voz en tiempo real', 'リアルタイムボイスチェンジ'],
+  '低延迟处理麦克风声音，游戏与语音聊天通用': [
+    'Low-latency processing of your microphone, for games and voice chat',
+    'Procesa el micrófono con baja latencia, para juegos y chat de voz',
+    'マイク音声を低遅延で処理。ゲームやボイスチャットで使えます'
+  ],
+  '一键播放音效，支持 AI 生成与自定义快捷键': [
+    'One-click sound playback with AI generation and custom shortcuts',
+    'Reproduce sonidos con un clic, con generación por IA y atajos personalizados',
+    'ワンクリックで再生。AI 生成とカスタムショートカットに対応'
+  ],
+  '本地模型处理音频文件，也可接入在线服务': [
+    'Process audio files with local models, or connect an online service',
+    'Procesa archivos de audio con modelos locales o conecta un servicio en línea',
+    'ローカルモデルで音声ファイルを処理。オンラインサービスにも接続可能'
+  ],
+  '完全免费，开源': ['Free and open source', 'Gratis y de código abierto', '完全無料・オープンソース'],
+  '没有订阅和功能限制，代码公开可查': [
+    'No subscriptions or feature limits; the code is public',
+    'Sin suscripciones ni límites de funciones; el código es público',
+    'サブスクや機能制限はなく、コードも公開されています'
+  ],
+  '完全免费并开源的实时变声器': [
+    'A completely free, open-source real-time voice changer',
+    'Un cambiador de voz en tiempo real totalmente gratuito y de código abierto',
+    '完全無料のオープンソース・リアルタイムボイスチェンジャー'
+  ],
+  '版本 {v}': ['Version {v}', 'Versión {v}', 'バージョン {v}'],
+  '当前版本 {v}': ['Current version {v}', 'Versión actual {v}', '現在のバージョン {v}'],
+  '软件更新': ['Software update', 'Actualización', 'ソフトウェア更新'],
+  '检查更新': ['Check for updates', 'Buscar actualizaciones', '更新を確認'],
+  '检查中…': ['Checking…', 'Comprobando…', '確認中…'],
+  '更新服务暂未接入': ['Update service is not available yet', 'El servicio de actualización aún no está disponible', '更新サービスは未対応です'],
+  '关注我们': ['Follow us', 'Síguenos', 'フォローする'],
+
+  // API key
+  'FineVoice API Key': ['FineVoice API Key', 'API Key de FineVoice', 'FineVoice API キー'],
+  '用于 AI 生成音效。Key 仅加密保存在本机，不会上传到其他地方。': [
+    'Used for AI sound generation. The key is stored encrypted on this device only.',
+    'Se usa para generar sonidos con IA. La clave se guarda cifrada solo en este dispositivo.',
+    'AI サウンド生成に使用します。キーは暗号化してこの端末にのみ保存されます。'
+  ],
+  '当前已配置 Key，重新填写将覆盖。': [' A key is already set; entering a new one replaces it.', ' Ya hay una clave configurada; si introduces otra, la sustituirá.', ' キーは設定済みです。新しく入力すると上書きされます。'],
+  '粘贴你的 API Key': ['Paste your API Key', 'Pega tu API Key', 'API キーを貼り付け'],
+  '清除已保存的 Key': ['Remove saved key', 'Eliminar la clave guardada', '保存したキーを削除'],
+  'API Key 已保存': ['API Key saved', 'API Key guardada', 'API キーを保存しました'],
+  'API Key 已清除': ['API Key removed', 'API Key eliminada', 'API キーを削除しました'],
+
+  // main-process messages
+  '请输入音效描述': ['Please describe the sound effect', 'Describe el efecto de sonido', 'サウンドの説明を入力してください'],
+  '请先填写 FineVoice API Key': ['Please enter your FineVoice API Key first', 'Primero introduce tu API Key de FineVoice', '先に FineVoice API キーを入力してください'],
+  'API Key 无效，请检查后重新填写': ['Invalid API Key. Please check it and enter it again.', 'API Key no válida. Revísala e introdúcela de nuevo.', 'API キーが無効です。確認して入力し直してください'],
+  '网络连接失败，请检查网络': ['Network error. Please check your connection.', 'Error de red. Comprueba tu conexión.', 'ネットワークに接続できません。接続を確認してください'],
+  '提示词无效，请修改后重试': ['Invalid prompt. Please edit it and try again.', 'Descripción no válida. Modifícala e inténtalo de nuevo.', 'プロンプトが無効です。修正して再試行してください'],
+  '服务暂时不可用，请稍后重试': ['Service temporarily unavailable. Please try again later.', 'Servicio no disponible temporalmente. Inténtalo más tarde.', 'サービスが一時的に利用できません。しばらくしてからお試しください'],
+  '生成失败，请稍后重试': ['Generation failed. Please try again later.', 'Error al generar. Inténtalo más tarde.', '生成に失敗しました。しばらくしてからお試しください'],
+  '生成失败': ['Generation failed', 'Error al generar', '生成に失敗しました'],
+  '生成超时，请稍后重试': ['Generation timed out. Please try again later.', 'Se agotó el tiempo de generación. Inténtalo más tarde.', '生成がタイムアウトしました。しばらくしてからお試しください'],
+  '音效下载失败': ['Failed to download the sound effect', 'No se pudo descargar el efecto de sonido', 'サウンドのダウンロードに失敗しました'],
+  '仅支持 Windows': ['Windows only', 'Solo compatible con Windows', 'Windows のみ対応'],
+  '下载失败': ['Download failed', 'Error de descarga', 'ダウンロードに失敗しました'],
+  '当前系统不支持安全存储，无法保存 API Key': [
+    'Secure storage is not available on this system; the API Key cannot be saved.',
+    'El almacenamiento seguro no está disponible en este sistema; no se puede guardar la API Key.',
+    'このシステムでは安全な保存が利用できないため、API キーを保存できません'
+  ]
+}
+
+const detect = (): Lang => {
+  const l = (typeof navigator !== 'undefined' ? navigator.language : 'en').toLowerCase()
+  if (l.startsWith('zh')) return 'zh'
+  if (l.startsWith('es')) return 'es'
+  if (l.startsWith('ja')) return 'ja'
+  return 'en'
+}
+
+let current: Lang = detect()
+
+export const defaultLang = (): Lang => detect()
+export const setLang = (l: Lang): void => {
+  current = l
+}
+
+export function t(key: string, vars?: Record<string, string | number>): string {
+  const text = current === 'zh' ? key : (TABLE[key]?.[INDEX[current]] ?? key)
+  return vars ? text.replace(/\{(\w+)\}/g, (m, k: string) => String(vars[k] ?? m)) : text
+}

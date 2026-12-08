@@ -1,4 +1,5 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron'
+import { writeFile } from 'fs/promises'
 import { loadNative, type VoiceSettings } from './native'
 import { registerApiKey } from './apikey'
 import { registerSfx } from './sfx'
@@ -87,6 +88,19 @@ app.whenReady().then(() => {
     level: native.engineLevel(),
     notches: native.engineNotches()
   }))
+  ipcMain.handle(
+    'file:process',
+    (_e, samples: Uint8Array, sampleRate: number, s: VoiceSettings) =>
+      native.processBuffer(Buffer.from(samples), sampleRate, s)
+  )
+  ipcMain.handle('file:save', async (e, name: string, data: Uint8Array) => {
+    const win = BrowserWindow.fromWebContents(e.sender)
+    const opts = { defaultPath: name, filters: [{ name: 'WAV', extensions: ['wav'] }] }
+    const r = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
+    if (r.canceled || !r.filePath) return ''
+    await writeFile(r.filePath, Buffer.from(data))
+    return r.filePath
+  })
   app.on('before-quit', () => native.engineStop())
 
   createWindow()

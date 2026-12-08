@@ -82,6 +82,31 @@ pub fn engine_set(s: VoiceSettings) {
     );
 }
 
+/// Offline processing: `samples` is little-endian f32 mono PCM.
+#[napi]
+pub fn process_buffer(samples: napi::bindgen_prelude::Buffer, sample_rate: u32, s: VoiceSettings) -> napi::bindgen_prelude::Buffer {
+    let input: Vec<f32> = samples
+        .chunks_exact(4)
+        .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        .collect();
+    let params = dsp::Params {
+        pitch: s.pitch as f32,
+        formant: s.formant as f32,
+        reverb: s.reverb as f32,
+        echo: s.echo as f32,
+        distortion: s.distortion as f32,
+        input_gain: s.input_gain as f32,
+        gate: s.gate,
+        suppress: s.suppress,
+    };
+    let mut chain = dsp::Chain::new(sample_rate as f32);
+    let mut out = vec![0.0f32; input.len()];
+    for (i, o) in input.chunks(1024).zip(out.chunks_mut(1024)) {
+        chain.process(i, o, &params);
+    }
+    out.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>().into()
+}
+
 #[napi]
 pub fn engine_level() -> f64 {
     (engine::level() as f64 * 1.6).min(1.0)

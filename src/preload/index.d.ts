@@ -37,6 +37,23 @@ declare global {
         suppress: boolean
       }) => Promise<void>
       engineStatus: () => Promise<{ level: number; notches: number }>
+      fileProcess: (
+        samples: Uint8Array,
+        sampleRate: number,
+        s: {
+          pitch: number
+          formant: number
+          reverb: number
+          echo: number
+          distortion: number
+          inputGain: number
+          outputVolume: number
+          virtualVolume: number
+          gate: boolean
+          suppress: boolean
+        }
+      ) => Promise<Uint8Array>
+      fileSave: (name: string, data: Uint8Array) => Promise<string>
       apiKeyHas: () => Promise<boolean>
       apiKeySet: (key: string) => Promise<string>
       sfxGenerate: (prompt: string, duration: number) => Promise<SfxResult>
