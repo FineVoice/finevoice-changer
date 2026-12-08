@@ -1,0 +1,93 @@
+mod dsp;
+mod engine;
+
+use cpal::traits::{DeviceTrait, HostTrait};
+use napi::{Error, Result};
+use napi_derive::napi;
+
+#[napi(object)]
+pub struct AudioDevice {
+    pub name: String,
+    pub is_input: bool,
+    pub is_default: bool,
+}
+
+#[napi]
+pub fn native_version() -> String {
+    env!("CARGO_PKG_VERSION").to_string()
+}
+
+#[napi]
+pub fn list_devices() -> Vec<AudioDevice> {
+    let host = cpal::default_host();
+    let default_in = host.default_input_device().and_then(|d| d.name().ok());
+    let default_out = host.default_output_device().and_then(|d| d.name().ok());
+    let mut out = Vec::new();
+    if let Ok(devs) = host.input_devices() {
+        out.extend(devs.filter_map(|d| d.name().ok()).map(|name| AudioDevice {
+            is_default: Some(&name) == default_in.as_ref(),
+            name,
+            is_input: true,
+        }));
+    }
+    if let Ok(devs) = host.output_devices() {
+        out.extend(devs.filter_map(|d| d.name().ok()).map(|name| AudioDevice {
+            is_default: Some(&name) == default_out.as_ref(),
+            name,
+            is_input: false,
+        }));
+    }
+    out
+}
+
+#[napi(object)]
+pub struct VoiceSettings {
+    pub pitch: f64,
+    pub formant: f64,
+    pub reverb: f64,
+    pub echo: f64,
+    pub distortion: f64,
+    pub input_gain: f64,
+    pub output_volume: f64,
+    pub virtual_volume: f64,
+    pub gate: bool,
+    pub suppress: bool,
+}
+
+#[napi]
+pub fn engine_start(input_device: String, output_device: String, virtual_device: String) -> Result<()> {
+    engine::start(&input_device, &output_device, &virtual_device).map_err(Error::from_reason)
+}
+
+#[napi]
+pub fn engine_stop() {
+    engine::stop();
+}
+
+#[napi]
+pub fn engine_set(s: VoiceSettings) {
+    engine::set_params(
+        dsp::Params {
+            pitch: s.pitch as f32,
+            formant: s.formant as f32,
+            reverb: s.reverb as f32,
+            echo: s.echo as f32,
+            distortion: s.distortion as f32,
+            input_gain: s.input_gain as f32,
+            gate: s.gate,
+            suppress: s.suppress,
+        },
+        (s.output_volume / 100.0) as f32,
+        (s.virtual_volume / 100.0) as f32,
+    );
+}
+
+#[napi]
+pub fn engine_level() -> f64 {
+    (engine::level() as f64 * 1.6).min(1.0)
+}
+
+#[napi]
+pub fn engine_notches() -> u32 {
+    engine::notches()
+}

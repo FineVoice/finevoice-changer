@@ -1,0 +1,48 @@
+import { ElectronAPI } from '@electron-toolkit/preload'
+
+interface SfxItem {
+  id: string
+  name: string
+  prompt: string
+  ext: string
+}
+interface SfxResult {
+  error: string
+  item?: SfxItem
+  needKey?: boolean
+}
+
+declare global {
+  interface Window {
+    electron: ElectronAPI
+    api: {
+      listDevices: () => Promise<{ name: string; isInput: boolean; isDefault: boolean }[]>
+      nativeVersion: () => Promise<string>
+      appVersion: () => Promise<string>
+      engineStart: (input: string, output: string, virtual: string) => Promise<string>
+      vcableInstall: () => Promise<string>
+      shortcutsSet: (items: { accel: string; id: string }[]) => Promise<string[]>
+      onShortcutSlot: (cb: (id: string) => void) => () => void
+      engineStop: () => Promise<void>
+      engineSet: (s: {
+        pitch: number
+        formant: number
+        reverb: number
+        echo: number
+        distortion: number
+        inputGain: number
+        outputVolume: number
+        virtualVolume: number
+        gate: boolean
+        suppress: boolean
+      }) => Promise<void>
+      engineStatus: () => Promise<{ level: number; notches: number }>
+      apiKeyHas: () => Promise<boolean>
+      apiKeySet: (key: string) => Promise<string>
+      sfxGenerate: (prompt: string, duration: number) => Promise<SfxResult>
+      sfxList: () => Promise<SfxItem[]>
+      sfxRead: (id: string) => Promise<Uint8Array | null>
+      sfxDelete: (id: string) => Promise<void>
+    }
+  }
+}

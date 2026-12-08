@@ -1,0 +1,11 @@
+node_modules
+native/target
+native/dist
+dist
+out
+.DS_Store
+.eslintcache
+*.log*
+
+.env
+*.tsbuildinfo

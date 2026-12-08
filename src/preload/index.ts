@@ -1,0 +1,48 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import { electronAPI } from '@electron-toolkit/preload'
+
+// Custom APIs for renderer
+const api = {
+  listDevices: (): Promise<{ name: string; isInput: boolean; isDefault: boolean }[]> =>
+    ipcRenderer.invoke('audio:list-devices'),
+  nativeVersion: (): Promise<string> => ipcRenderer.invoke('audio:native-version'),
+  appVersion: (): Promise<string> => ipcRenderer.invoke('app:version'),
+  engineStart: (input: string, output: string, virtual: string): Promise<string> =>
+    ipcRenderer.invoke('engine:start', input, output, virtual),
+  engineStop: (): Promise<void> => ipcRenderer.invoke('engine:stop'),
+  vcableInstall: (): Promise<string> => ipcRenderer.invoke('vcable:install'),
+  shortcutsSet: (items: { accel: string; id: string }[]): Promise<string[]> =>
+    ipcRenderer.invoke('shortcuts:set', items),
+  onShortcutSlot: (cb: (id: string) => void): (() => void) => {
+    const fn = (_e: unknown, id: string): void => cb(id)
+    ipcRenderer.on('shortcuts:slot', fn)
+    return () => ipcRenderer.removeListener('shortcuts:slot', fn)
+  },
+  engineSet: (s: unknown): Promise<void> => ipcRenderer.invoke('engine:set', s),
+  engineStatus: (): Promise<{ level: number; notches: number }> =>
+    ipcRenderer.invoke('engine:status'),
+  apiKeyHas: (): Promise<boolean> => ipcRenderer.invoke('apikey:has'),
+  apiKeySet: (key: string): Promise<string> => ipcRenderer.invoke('apikey:set', key),
+  sfxGenerate: (prompt: string, duration: number): Promise<unknown> =>
+    ipcRenderer.invoke('sfx:generate', prompt, duration),
+  sfxList: (): Promise<unknown> => ipcRenderer.invoke('sfx:list'),
+  sfxRead: (id: string): Promise<Uint8Array | null> => ipcRenderer.invoke('sfx:read', id),
+  sfxDelete: (id: string): Promise<void> => ipcRenderer.invoke('sfx:delete', id)
+}
+
+// Use `contextBridge` APIs to expose Electron APIs to
+// renderer only if context isolation is enabled, otherwise
+// just add to the DOM global.
+if (process.contextIsolated) {
+  try {
+    contextBridge.exposeInMainWorld('electron', electronAPI)
+    contextBridge.exposeInMainWorld('api', api)
+  } catch (error) {
+    console.error(error)
+  }
+} else {
+  // @ts-ignore (define in dts)
+  window.electron = electronAPI
+  // @ts-ignore (define in dts)
+  window.api = api
+}
