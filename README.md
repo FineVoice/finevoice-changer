@@ -6,6 +6,8 @@ A desktop [real-time voice changer](https://finevoice.ai/real-time-voice-changer
 
 - [Real-time voice changing](https://finevoice.ai/real-time-voice-changer) from your microphone with low latency (Rust DSP engine via N-API, `cpal` for audio I/O)
 - Voice effects library, a [soundboard](https://finevoice.ai/soundboard) and file-based voice conversion
+- AI voices: offline zero-shot voice conversion (MeanVC2 on ONNX Runtime, CPU only, about 0.4 s latency)
+- Custom AI voices: upload a few seconds of speech and use that voice in real time
 - [AI sound-effect generation](https://finevoice.ai/ai-sound-effect-generator) through the FineVoice API (bring your own API key)
 - No account or login required
 - Windows and macOS builds
@@ -32,6 +34,24 @@ npm run dev
 
 AI sound-effect generation needs a FineVoice API key. Get a key at <https://api.finevoice.ai/>, then click the key icon in the top bar and paste it in. The key is encrypted with the OS keychain (Electron `safeStorage`) and stored locally; it is never written to the repository or sent anywhere except the FineVoice API.
 
+## Using AI voices
+
+Open the **AI** category. Built-in AI voices work offline once the app is installed. AI conversion adds about 0.4 s of latency, so wear headphones: with speakers the microphone picks up the output and you hear an echo.
+
+The Tune panel applies pitch, timbre, reverb, echo and distortion on top of the AI output. For the best likeness keep them at 0 (use **Restore preset**).
+
+### Create my voice
+
+Click **Create my voice** in the AI category, choose a recording, give it a name (and optionally an avatar), then submit.
+
+- Format: wav, mp3, m4a, flac, ogg or aac, at most 5 MB.
+- Length: 3-30 s. Only the first 15 s are used, so 3-15 s of clean, single-speaker speech works best (no music, noise or reverb).
+- Only use recordings you have the right to use, such as your own voice or with the speaker's consent.
+- The audio is uploaded to the FineVoice speaker-embedding service (`POST /v1/api/render/speaker`), which returns a 1 KB `.spk` file. It is saved to `<userData>/voices/<id>.spk` and used locally; conversion itself never leaves your machine.
+- This step uses your FineVoice API key (see above). The key dialog opens if the key is missing or rejected (401).
+- Errors: 400 audio does not meet the requirements, 413 file over 5 MB, 429 rate limited (retry later), 502/503 service unavailable.
+- Deleting a custom voice also deletes its `.spk` file.
+
 ## Scripts
 
 ```bash
@@ -39,17 +59,19 @@ npm run dev          # build native module and start in dev mode
 npm run typecheck    # type-check main and renderer
 npm run lint         # eslint
 npm run format       # prettier
-npm run build:win    # Windows installer
+npm run build:win    # Windows installer (NSIS payload wrapped by the custom installer)
 npm run build:mac    # macOS package
 ```
 
 ## Project Structure
 
 ```
-src/main       Electron main process (IPC, audio control, API key storage)
+src/main       Electron main process (IPC, audio control, API key and custom voice storage)
 src/preload    Preload bridge
-src/renderer   React UI
-native/        Rust audio engine (DSP, capture, playback)
+src/renderer   React UI (CustomVoice.tsx: create-voice dialog)
+native/        Rust audio engine (DSP, capture, playback, ai.rs MeanVC2 inference)
+installer/     Custom Windows installer UI (Rust)
+research/      MeanVC2 ONNX export and reference scripts
 scripts/       Build helpers
 ```
 
@@ -64,6 +86,18 @@ The native engine can run [MeanVC2](https://github.com/ASLP-lab/MeanVC2) (Apache
 | `vocos.onnx` | Vocos vocoder (ISTFT as matrix math): mel to waveform |
 | `meanvc.json` | Window sizes, cache lengths and delay read by the Rust engine |
 | `*.spk` | A voice: 256 little-endian float32 (1 KB) |
+
+### How the app uses the models
+
+```
+mic (any rate) -> resample 16 kHz -> asr.onnx -> vc.onnx (+ .spk) -> vocos.onnx -> resample -> DSP chain -> output / virtual cable
+```
+
+- The model folder is `research/meanvc/models/` in development and `resources/ai` in the packaged app (copied by `extraResources` in `electron-builder.yml`). It must contain the three ONNX files, `meanvc.json` and the built-in `.spk` files.
+- Built-in voices are `man.spk`, `egirl.spk` and `grandpa.spk`; the voice's `ai` field (`src/renderer/src/data.ts`) selects the file. Custom voices use `custom:<id>`, resolved to `<userData>/voices/<id>.spk` (see "Create my voice").
+- `engine:start` (`src/main/index.ts`) calls `engineSetAi(modelDir, speakerFile)` for AI voices and `engineSetAi('', '')` for normal voices.
+- Inference runs on the CPU in a worker thread of the Rust engine (`native/src/ai.rs`, `ort` 2.0.0-rc.15); no GPU or network is needed. Expect about 0.4-0.5 s of end-to-end latency with the 120ms model.
+- The reverb, echo, distortion, pitch and formant effects run after the AI output.
 
 ### 1. Prepare MeanVC2
 
@@ -115,7 +149,18 @@ cargo run --release --example aifile -- <out dir> my_voice.spk input_16k_mono.wa
 
 It prints load time, CPU use and the slowest single run. `research/meanvc/stream_ort.py` is the equivalent Python reference loop (`python -I stream_ort.py <out dir> spk/my_voice.npy in.wav out.wav`).
 
-Model files are not committed (`research/meanvc/models/` is git-ignored). MeanVC2 was trained partly on the Emilia dataset, some of which carries a non-commercial license: check the terms before shipping the models commercially.
+Model files are not committed (`research/meanvc/models/` is git-ignored). To build or run the app with AI voices, export them with the steps above and place the files in that folder (the `mvc_onnx/` folder in the repo is a placeholder for exported models).
+
+### Licenses and credits
+
+- MeanVC2: Apache-2.0, <https://github.com/ASLP-lab/MeanVC2>.
+- ONNX export approach: [iamjorj/voxel](https://github.com/iamjorj/voxel), MIT.
+- MeanVC2 was trained partly on the Emilia dataset, some of which carries a non-commercial license: check the terms before shipping the models commercially.
+- The `man.spk` sample voice is CC BY; keep its attribution when you redistribute it.
+
+## Windows installer
+
+`npm run build:win` builds the app with electron-builder (silent NSIS payload `dist/*-payload.exe`), then `scripts/make-installer.mjs` compiles `installer/` (Rust) and appends the payload to produce `dist/FineVoice-Changer-Setup-<version>.exe`. Sign that final file before distributing. AI models are shipped under `resources/ai` (`extraResources`).
 
 ## Contributing
 
