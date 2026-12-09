@@ -132,7 +132,28 @@ Expected sizes: `asr.onnx` ~73 MB, `vc.onnx` ~68 MB, `vocos.onnx` ~35 MB.
 
 ### 3. Create a voice (`.spk`)
 
-A voice is the 256-dim speaker embedding of a reference recording (a few seconds to ~30 s of clean speech from one person; get the person's consent).
+A voice is the 256-dim speaker embedding of a reference recording (a few seconds to ~30 s of clean speech from one person; get the person's consent). The app normally gets it from the FineVoice service (see "Create my voice"); you can also compute it yourself.
+
+#### Option A: speaker encoder ONNX (no PyTorch)
+
+Download the WavLM-Large + ECAPA-TDNN speaker encoder from Hugging Face: <https://huggingface.co/DennisFs/MeanVC2-speaker-onnx>.
+
+| File | Size | Notes |
+| --- | --- | --- |
+| `speaker/speaker.onnx` | 1.3 GB | FP32 |
+| `speaker/speaker.int8.onnx` | 387 MB | INT8, about 2.4x faster, cosine >= 0.999 vs FP32 |
+
+Input `wav`: `[1, samples]` float32, 16 kHz mono (decode, average to mono, resample, keep the first 15 s). Output `embedding`: `[1, 256]` float32, not normalized. Verify downloads with the repo's `SHA256SUMS`.
+
+```python
+import numpy as np, onnxruntime as ort, soundfile as sf
+wav, sr = sf.read('my_voice.wav', dtype='float32')          # must be 16 kHz mono
+wav = wav[: 15 * 16000][None]
+emb = ort.InferenceSession('speaker/speaker.int8.onnx').run(None, {'wav': wav})[0]
+emb.astype('<f4').reshape(256).tofile('my_voice.spk')
+```
+
+#### Option B: original PyTorch script
 
 ```bash
 mkdir ref && cp my_voice.wav ref/
@@ -157,6 +178,7 @@ Model files are not committed (`research/meanvc/models/` is git-ignored). To bui
 - ONNX export approach: [iamjorj/voxel](https://github.com/iamjorj/voxel), MIT.
 - MeanVC2 was trained partly on the Emilia dataset, some of which carries a non-commercial license: check the terms before shipping the models commercially.
 - The `man.spk` sample voice is CC BY; keep its attribution when you redistribute it.
+- The speaker encoder ONNX on Hugging Face is CC BY-SA 3.0 (converted from [kiarina/MeanVC2-ONNX](https://huggingface.co/kiarina/MeanVC2-ONNX)); see its `NOTICE` and `licenses/` before redistributing.
 
 ## Windows installer
 
