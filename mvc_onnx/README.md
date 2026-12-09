@@ -12,12 +12,12 @@ Folder for MeanVC2 ONNX models. Model files are not committed.
 
 ## Download the speaker encoder
 
-Source: <https://huggingface.co/DennisFs/MeanVC2-speaker-onnx> (WavLM-Large + ECAPA-TDNN, CC BY-SA 3.0).
+Source: <https://huggingface.co/DennisFs/MeanVC2-speaker-onnx> (WavLM-Large + ECAPA-TDNN, CC BY-SA 3.0), exported from the upstream MeanVC2 checkpoint with our own `export_speaker.py` (included in that repository).
 
 | File | Size |
 | --- | --- |
-| `speaker/speaker.int8.onnx` | 387 MB (recommended, about 2.4x faster, cosine >= 0.999 vs FP32) |
-| `speaker/speaker.onnx` | 1.3 GB (FP32) |
+| `speaker/speaker.int8.onnx` | 388 MB (recommended, INT8 per-channel dynamic quantization, about 2.4x faster, cosine >= 0.999 vs the PyTorch original) |
+| `speaker/speaker.onnx` | 1.3 GB (FP32, cosine >= 0.9999998) |
 
 Download with the Hugging Face CLI:
 
@@ -56,7 +56,7 @@ emb.astype('<f4').reshape(256).tofile('my_voice.spk')
 
 These come from this repository's own export (`research/meanvc/export_meanvc.py`); see "AI voice (MeanVC2) models" in the [main README](../README.md). Put the three files, `meanvc.json` and the `.spk` voices in `research/meanvc/models/` for development (packaged into `resources/ai` by `electron-builder.yml`).
 
-The community export [kiarina/MeanVC2-ONNX](https://huggingface.co/kiarina/MeanVC2-ONNX) uses a different graph split (`fbank`, `asr`, `gtm`, `dit`, `vocos`), so its files are not drop-in replacements for this app. Only its speaker encoder (the same file as above) is compatible.
+The community export [kiarina/MeanVC2-ONNX](https://huggingface.co/kiarina/MeanVC2-ONNX) uses a different graph split (`fbank`, `asr`, `gtm`, `dit`, `vocos`), so its files are not drop-in replacements for this app. Only its speaker encoder has the same input/output interface (`wav` -> `embedding`), so it is interchangeable with the encoder above.
 
 ## Licenses
 

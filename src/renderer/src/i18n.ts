@@ -33,6 +33,41 @@ const TABLE: Record<string, Entry> = {
   '音频无法播放': ['Cannot decode this audio', 'No se puede reproducir el audio', '音声を再生できません'],
   '音频时长需在 3~30 秒之间': ['Audio must be 3-30 s long', 'El audio debe durar de 3 a 30 s', '音声は 3〜30 秒にしてください'],
   '移除并重新选择': ['Remove and choose again', 'Quitar y elegir otro', '削除して選び直す'],
+  '模型管理': ['Models', 'Modelos', 'モデル管理'],
+  '登录': ['Sign in', 'Iniciar sesión', 'ログイン'],
+  '等待浏览器授权…': ['Waiting for browser…', 'Esperando al navegador…', 'ブラウザの認証を待っています…'],
+  '请在浏览器中完成登录': ['Finish signing in in your browser', 'Completa el inicio de sesión en el navegador', 'ブラウザでログインを完了してください'],
+  '已登录：{name}': ['Signed in: {name}', 'Sesión iniciada: {name}', 'ログイン済み：{name}'],
+  '已退出登录': ['Signed out', 'Sesión cerrada', 'ログアウトしました'],
+  '退出登录': ['Sign out', 'Cerrar sesión', 'ログアウト'],
+  '请先登录': ['Please sign in first', 'Inicia sesión primero', '先にログインしてください'],
+  '登录已过期，请重新登录': ['Session expired, please sign in again', 'Sesión caducada, inicia sesión de nuevo', 'ログインの有効期限が切れました。再ログインしてください'],
+  '已取消登录': ['Sign-in cancelled', 'Inicio de sesión cancelado', 'ログインをキャンセルしました'],
+  '登录超时，请重试': ['Sign-in timed out, please retry', 'Tiempo agotado, inténtalo de nuevo', 'タイムアウトしました。再試行してください'],
+  '授权已失效，请重新登录': ['Authorization expired, please sign in again', 'Autorización caducada, inicia sesión de nuevo', '認証が無効です。再ログインしてください'],
+  '无法启动本地登录服务': ['Could not start the local sign-in server', 'No se pudo iniciar el servidor local', 'ローカルサーバーを起動できません'],
+  '当前系统不支持安全存储，无法保存登录状态': ['Secure storage is unavailable, cannot save the session', 'El almacenamiento seguro no está disponible', '安全なストレージが使えないためログイン状態を保存できません'],
+  'MeanVC2 模型': ['MeanVC2 models', 'Modelos MeanVC2', 'MeanVC2 モデル'],
+  '说话人编码器用于把参考录音转换成声音文件（.spk）。模型保存在本机，下载后会自动校验。': ['The speaker encoder turns a reference recording into a voice file (.spk). Models are stored locally and verified after download.', 'El codificador de voz convierte una grabación de referencia en un archivo de voz (.spk). Los modelos se guardan en local y se verifican al descargar.', '話者エンコーダは参照音声を声ファイル（.spk）に変換します。モデルはローカルに保存され、ダウンロード後に検証されます。'],
+  '说话人编码器 · INT8': ['Speaker encoder · INT8', 'Codificador de voz · INT8', '話者エンコーダ · INT8'],
+  '说话人编码器 · FP32': ['Speaker encoder · FP32', 'Codificador de voz · FP32', '話者エンコーダ · FP32'],
+  '体积小、速度更快，推荐': ['Smaller and faster, recommended', 'Más pequeño y rápido, recomendado', '小さく高速、おすすめ'],
+  '精度最高，体积大': ['Highest precision, large', 'Máxima precisión, grande', '最高精度、サイズ大'],
+  '已安装': ['Installed', 'Instalado', 'インストール済み'],
+  '下载': ['Download', 'Descargar', 'ダウンロード'],
+  '继续下载': ['Resume download', 'Reanudar descarga', 'ダウンロードを再開'],
+  '下载完成': ['Download complete', 'Descarga completada', 'ダウンロード完了'],
+  '正在校验…': ['Verifying…', 'Verificando…', '検証中…'],
+  '打开模型文件夹': ['Open models folder', 'Abrir carpeta de modelos', 'モデルフォルダーを開く'],
+  '模型来源': ['Source', 'Origen', '入手元'],
+  '许可：CC BY-SA 3.0（源自 Microsoft UniSpeech）。请仅使用你本人或已获授权的声音。': ['License: CC BY-SA 3.0 (from Microsoft UniSpeech). Only use your own voice or one you have permission to use.', 'Licencia: CC BY-SA 3.0 (de Microsoft UniSpeech). Usa solo tu propia voz o una con permiso.', 'ライセンス：CC BY-SA 3.0（Microsoft UniSpeech 由来）。ご自身または許可を得た声のみ使用してください。'],
+  '正在下载中': ['Already downloading', 'Ya se está descargando', 'ダウンロード中です'],
+  '校验文件获取失败': ['Could not fetch the checksum file', 'No se pudo obtener el archivo de verificación', 'チェックサムを取得できません'],
+  '校验信息缺失': ['Checksum missing', 'Falta la suma de verificación', 'チェックサムがありません'],
+  '下载失败，请重试': ['Download failed, please retry', 'La descarga falló, inténtalo de nuevo', 'ダウンロードに失敗しました。再試行してください'],
+  '文件校验失败，请重新下载': ['Checksum mismatch, please download again', 'Verificación fallida, descarga de nuevo', '検証に失敗しました。再ダウンロードしてください'],
+  '网络异常，可稍后继续下载': ['Network error, you can resume later', 'Error de red, puedes reanudar más tarde', 'ネットワークエラー。後で再開できます'],
+  '未知模型': ['Unknown model', 'Modelo desconocido', '不明なモデル'],
   // navigation & general
   '声音': ['Voices', 'Voces', 'ボイス'],
   '音效板': ['Soundboard', 'Panel de sonidos', 'サウンドボード'],
@@ -58,7 +93,6 @@ const TABLE: Record<string, Entry> = {
   '移除': ['Remove', 'Quitar', '削除'],
   '语言': ['Language', 'Idioma', '言語'],
   '选择界面语言': ['Choose the interface language', 'Elige el idioma de la interfaz', '表示言語を選択します'],
-  'API Key': ['API Key', 'API Key', 'API キー'],
 
   // categories
   '全部': ['All', 'Todos', 'すべて'],
@@ -85,8 +119,6 @@ const TABLE: Record<string, Entry> = {
   '已创建：{name}': ['Created: {name}', 'Creada: {name}', '作成しました：{name}'],
   '音频不能超过 5MB': ['Audio must be 5 MB or smaller', 'El audio no puede superar 5 MB', '音声は 5MB 以下にしてください'],
   '不支持的音频格式': ['Unsupported audio format', 'Formato de audio no compatible', '未対応の音声形式です'],
-  '请先填写 API Key': ['Please set your API Key first', 'Primero configura tu API Key', '先に API キーを設定してください'],
-  'API Key 无效或已过期': ['API Key is invalid or expired', 'La API Key no es válida o ha caducado', 'API キーが無効か期限切れです'],
   '网络异常，请检查网络后重试': ['Network error, please try again', 'Error de red, inténtalo de nuevo', 'ネットワークエラーです。再試行してください'],
   // voices
   'AI 男声': ['AI Man', 'Hombre IA', 'AI 男性'],
@@ -399,23 +431,8 @@ const TABLE: Record<string, Entry> = {
   '更新服务暂未接入': ['Update service is not available yet', 'El servicio de actualización aún no está disponible', '更新サービスは未対応です'],
   '关注我们': ['Follow us', 'Síguenos', 'フォローする'],
 
-  // API key
-  'FineVoice API Key': ['FineVoice API Key', 'API Key de FineVoice', 'FineVoice API キー'],
-  '用于 AI 生成音效。Key 仅加密保存在本机，不会上传到其他地方。': [
-    'Used for AI sound generation. The key is stored encrypted on this device only.',
-    'Se usa para generar sonidos con IA. La clave se guarda cifrada solo en este dispositivo.',
-    'AI サウンド生成に使用します。キーは暗号化してこの端末にのみ保存されます。'
-  ],
-  '当前已配置 Key，重新填写将覆盖。': [' A key is already set; entering a new one replaces it.', ' Ya hay una clave configurada; si introduces otra, la sustituirá.', ' キーは設定済みです。新しく入力すると上書きされます。'],
-  '粘贴你的 API Key': ['Paste your API Key', 'Pega tu API Key', 'API キーを貼り付け'],
-  '清除已保存的 Key': ['Remove saved key', 'Eliminar la clave guardada', '保存したキーを削除'],
-  'API Key 已保存': ['API Key saved', 'API Key guardada', 'API キーを保存しました'],
-  'API Key 已清除': ['API Key removed', 'API Key eliminada', 'API キーを削除しました'],
-
   // main-process messages
   '请输入音效描述': ['Please describe the sound effect', 'Describe el efecto de sonido', 'サウンドの説明を入力してください'],
-  '请先填写 FineVoice API Key': ['Please enter your FineVoice API Key first', 'Primero introduce tu API Key de FineVoice', '先に FineVoice API キーを入力してください'],
-  'API Key 无效，请检查后重新填写': ['Invalid API Key. Please check it and enter it again.', 'API Key no válida. Revísala e introdúcela de nuevo.', 'API キーが無効です。確認して入力し直してください'],
   '网络连接失败，请检查网络': ['Network error. Please check your connection.', 'Error de red. Comprueba tu conexión.', 'ネットワークに接続できません。接続を確認してください'],
   '提示词无效，请修改后重试': ['Invalid prompt. Please edit it and try again.', 'Descripción no válida. Modifícala e inténtalo de nuevo.', 'プロンプトが無効です。修正して再試行してください'],
   '服务暂时不可用，请稍后重试': ['Service temporarily unavailable. Please try again later.', 'Servicio no disponible temporalmente. Inténtalo más tarde.', 'サービスが一時的に利用できません。しばらくしてからお試しください'],
@@ -425,11 +442,6 @@ const TABLE: Record<string, Entry> = {
   '音效下载失败': ['Failed to download the sound effect', 'No se pudo descargar el efecto de sonido', 'サウンドのダウンロードに失敗しました'],
   '仅支持 Windows': ['Windows only', 'Solo compatible con Windows', 'Windows のみ対応'],
   '下载失败': ['Download failed', 'Error de descarga', 'ダウンロードに失敗しました'],
-  '当前系统不支持安全存储，无法保存 API Key': [
-    'Secure storage is not available on this system; the API Key cannot be saved.',
-    'El almacenamiento seguro no está disponible en este sistema; no se puede guardar la API Key.',
-    'このシステムでは安全な保存が利用できないため、API キーを保存できません'
-  ]
 }
 
 const detect = (): Lang => {

@@ -12,6 +12,21 @@ interface SfxResult {
   needKey?: boolean
 }
 
+interface AuthUser {
+  uid: string
+  name: string
+  email: string
+  avatar: string
+}
+interface ModelItem {
+  id: string
+  file: string
+  size: number
+  installed: boolean
+  bytes: number
+  downloading: boolean
+}
+
 declare global {
   interface Window {
     electron: ElectronAPI
@@ -55,8 +70,6 @@ declare global {
         }
       ) => Promise<Uint8Array>
       fileSave: (name: string, data: Uint8Array) => Promise<string>
-      apiKeyHas: () => Promise<boolean>
-      apiKeySet: (key: string) => Promise<string>
       sfxGenerate: (prompt: string, duration: number) => Promise<SfxResult>
       sfxList: () => Promise<SfxItem[]>
       sfxRead: (id: string) => Promise<Uint8Array | null>
@@ -65,6 +78,18 @@ declare global {
       speakerCreate: (path: string) => Promise<{ id?: string; error?: string; needKey?: boolean }>
       speakerRead: (path: string) => Promise<Uint8Array | null>
       speakerDelete: (id: string) => Promise<void>
+      modelsList: () => Promise<ModelItem[]>
+      modelsDownload: (id: string) => Promise<{ error?: string }>
+      modelsCancel: (id: string) => Promise<void>
+      modelsDelete: (id: string) => Promise<void>
+      modelsReveal: () => Promise<string>
+      authStatus: () => Promise<AuthUser | null>
+      authLogin: () => Promise<{ user?: AuthUser; error?: string }>
+      authCancel: () => Promise<void>
+      authLogout: () => Promise<void>
+      onModelsProgress: (
+        cb: (p: { id: string; received: number; total: number; verifying?: boolean }) => void
+      ) => () => void
     }
   }
 }

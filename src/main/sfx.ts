@@ -2,9 +2,9 @@ import { app, ipcMain } from 'electron'
 import { randomUUID } from 'crypto'
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'fs'
 import { join } from 'path'
-import { getApiKey } from './apikey'
+import { clearAuth, getToken } from './auth'
 
-const API_BASE_URL = 'https://apis.finevoice.ai'
+const API_BASE_URL = import.meta.env.MAIN_VITE_SFX_API_URL
 const POLL_INTERVAL = 3000
 const POLL_TIMEOUT = 5 * 60 * 1000
 
@@ -63,7 +63,8 @@ async function call(path: string, token: string, body?: unknown): Promise<TaskRe
     throw new SfxError('网络连接失败，请检查网络')
   }
   if (res.status === 401 || res.status === 403) {
-    const err = new SfxError('API Key 无效，请检查后重新填写')
+    clearAuth()
+    const err = new SfxError('登录已过期，请重新登录')
     err.needKey = true
     throw err
   }
@@ -83,9 +84,9 @@ const apiError = (r: TaskResponse): string =>
     : ''
 
 async function generate(prompt: string, duration: number): Promise<SfxItem> {
-  const token = getApiKey()
+  const token = getToken()
   if (!token) {
-    const err = new SfxError('请先填写 FineVoice API Key')
+    const err = new SfxError('请先登录')
     err.needKey = true
     throw err
   }

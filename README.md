@@ -8,8 +8,8 @@ A desktop [real-time voice changer](https://finevoice.ai/real-time-voice-changer
 - Voice effects library, a [soundboard](https://finevoice.ai/soundboard) and file-based voice conversion
 - AI voices: offline zero-shot voice conversion (MeanVC2 on ONNX Runtime, CPU only, about 0.4 s latency)
 - Custom AI voices: upload a few seconds of speech and use that voice in real time
-- [AI sound-effect generation](https://finevoice.ai/ai-sound-effect-generator) through the FineVoice API (bring your own API key)
-- No account or login required
+- [AI sound-effect generation](https://finevoice.ai/ai-sound-effect-generator) through your FineVoice account
+- Real-time voice changing, effects and the soundboard work without an account; sign in only for AI sound effects and custom voices
 - Windows and macOS builds
 
 ## Tech Stack
@@ -30,9 +30,9 @@ npm install
 npm run dev
 ```
 
-### FineVoice API key
+### Signing in
 
-AI sound-effect generation needs a FineVoice API key. Get a key at <https://api.finevoice.ai/>, then click the key icon in the top bar and paste it in. The key is encrypted with the OS keychain (Electron `safeStorage`) and stored locally; it is never written to the repository or sent anywhere except the FineVoice API.
+AI sound-effect generation and custom-voice creation need a FineVoice account. Click the person icon in the top bar: the app opens finevoice.ai in your browser (OAuth 2.0 authorization code + PKCE with a `127.0.0.1` loopback callback, client `finevoice-changer-desktop`). Tokens are encrypted with the OS keychain (Electron `safeStorage`) in `auth.bin` under the user data folder and are never written to the repository. Sign out from the same icon; an expired session (401) is cleared automatically.
 
 ## Using AI voices
 
@@ -48,7 +48,7 @@ Click **Create my voice** in the AI category, choose a recording, give it a name
 - Length: 3-30 s. Only the first 15 s are used, so 3-15 s of clean, single-speaker speech works best (no music, noise or reverb).
 - Only use recordings you have the right to use, such as your own voice or with the speaker's consent.
 - The audio is uploaded to the FineVoice speaker-embedding service (`POST /v1/api/render/speaker`), which returns a 1 KB `.spk` file. It is saved to `<userData>/voices/<id>.spk` and used locally; conversion itself never leaves your machine.
-- This step uses your FineVoice API key (see above). The key dialog opens if the key is missing or rejected (401).
+- This step requires you to be signed in (see above); the sign-in flow starts if you are not, or if the session has expired (401).
 - Errors: 400 audio does not meet the requirements, 413 file over 5 MB, 429 rate limited (retry later), 502/503 service unavailable.
 - Deleting a custom voice also deletes its `.spk` file.
 
@@ -66,7 +66,7 @@ npm run build:mac    # macOS package
 ## Project Structure
 
 ```
-src/main       Electron main process (IPC, audio control, API key and custom voice storage)
+src/main       Electron main process (IPC, audio control, sign-in and custom voice storage)
 src/preload    Preload bridge
 src/renderer   React UI (CustomVoice.tsx: create-voice dialog)
 native/        Rust audio engine (DSP, capture, playback, ai.rs MeanVC2 inference)
@@ -136,12 +136,12 @@ A voice is the 256-dim speaker embedding of a reference recording (a few seconds
 
 #### Option A: speaker encoder ONNX (no PyTorch)
 
-Download the WavLM-Large + ECAPA-TDNN speaker encoder from Hugging Face: <https://huggingface.co/DennisFs/MeanVC2-speaker-onnx>.
+Download the WavLM-Large + ECAPA-TDNN speaker encoder from Hugging Face: <https://huggingface.co/DennisFs/MeanVC2-speaker-onnx>. It is exported from the upstream MeanVC2 checkpoint with our own `export_speaker.py` (included in that repository).
 
 | File | Size | Notes |
 | --- | --- | --- |
 | `speaker/speaker.onnx` | 1.3 GB | FP32 |
-| `speaker/speaker.int8.onnx` | 387 MB | INT8, about 2.4x faster, cosine >= 0.999 vs FP32 |
+| `speaker/speaker.int8.onnx` | 388 MB | INT8 (per-channel dynamic quantization), about 2.4x faster, cosine >= 0.999 vs the PyTorch original |
 
 Input `wav`: `[1, samples]` float32, 16 kHz mono (decode, average to mono, resample, keep the first 15 s). Output `embedding`: `[1, 256]` float32, not normalized. Verify downloads with the repo's `SHA256SUMS`.
 
@@ -178,7 +178,7 @@ Model files are not committed (`research/meanvc/models/` is git-ignored). To bui
 - ONNX export approach: [iamjorj/voxel](https://github.com/iamjorj/voxel), MIT.
 - MeanVC2 was trained partly on the Emilia dataset, some of which carries a non-commercial license: check the terms before shipping the models commercially.
 - The `man.spk` sample voice is CC BY; keep its attribution when you redistribute it.
-- The speaker encoder ONNX on Hugging Face is CC BY-SA 3.0 (converted from [kiarina/MeanVC2-ONNX](https://huggingface.co/kiarina/MeanVC2-ONNX)); see its `NOTICE` and `licenses/` before redistributing.
+- The speaker encoder ONNX on Hugging Face is CC BY-SA 3.0 (exported from the upstream checkpoint with our own script); see its `NOTICE` and `licenses/` before redistributing.
 
 ## Windows installer
 

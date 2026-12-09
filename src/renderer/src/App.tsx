@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import logo from './assets/logo.png'
-import { ApiKeyModal } from './ApiKey'
 import { CustomVoiceModal, Face } from './CustomVoice'
 import { LANGUAGES, defaultLang, setLang, t, type Lang } from './i18n'
 import { FileVoice } from './FileVoice'
 import { About, GameBackdrop } from './About'
+import { Models } from './Models'
 import {
   CATEGORIES,
   PADS,
@@ -17,8 +17,9 @@ import {
 
 type Latency = 'low' | 'balanced' | 'stable'
 type Device = { name: string; isInput: boolean; isDefault: boolean }
-type View = 'voices' | 'sounds' | 'files' | 'shortcuts' | 'settings' | 'about'
+type View = 'voices' | 'sounds' | 'files' | 'models' | 'shortcuts' | 'settings' | 'about'
 type SfxItem = Awaited<ReturnType<typeof window.api.sfxList>>[number]
+type AuthUser = NonNullable<Awaited<ReturnType<typeof window.api.authStatus>>>
 
 const TOOL_ICON = {
   width: 18,
@@ -233,10 +234,10 @@ function App(): React.JSX.Element {
   const [saving, setSaving] = useState(false)
   const [saveName, setSaveName] = useState('')
   const [toast, setToast] = useState('')
-  const [pop, setPop] = useState<'' | 'notice'>('')
-  const [hasKey, setHasKey] = useState(false)
-  const [keyOpen, setKeyOpen] = useState(false)
+  const [pop, setPop] = useState<'' | 'notice' | 'account'>('')
   const [cvOpen, setCvOpen] = useState(false)
+  const [loggingIn, setLoggingIn] = useState(false)
+  const [user, setUser] = useState<AuthUser | null>(null)
   const [devMenu, setDevMenu] = useState(false)
   const [playing, setPlaying] = useState('')
   const [sfx, setSfx] = useState<SfxItem[]>([])
@@ -273,8 +274,26 @@ function App(): React.JSX.Element {
   )
 
   useEffect(() => {
-    void window.api.apiKeyHas().then(setHasKey)
+    void window.api.authStatus().then(setUser)
   }, [])
+
+  const login = async (): Promise<void> => {
+    if (loggingIn) return
+    setLoggingIn(true)
+    say(t('请在浏览器中完成登录'))
+    const r = await window.api.authLogin()
+    setLoggingIn(false)
+    if (r.user) {
+      setUser(r.user)
+      say(t('已登录：{name}', { name: r.user.name || r.user.email }))
+    } else if (r.error) say(t(r.error))
+  }
+  const logout = async (): Promise<void> => {
+    await window.api.authLogout()
+    setUser(null)
+    setPop('')
+    say(t('已退出登录'))
+  }
 
   useEffect(() => {
     void window.api.sfxList().then(setSfx)
@@ -282,7 +301,7 @@ function App(): React.JSX.Element {
 
   useEffect(() => setBarPeek(false), [view])
 
-  const modalOpen = cvOpen || keyOpen || sfxOpen
+  const modalOpen = cvOpen || sfxOpen
   useEffect(() => {
     void window.api.windowDim(modalOpen)
   }, [modalOpen])
@@ -391,14 +410,14 @@ function App(): React.JSX.Element {
   }
 
   const generateSfx = async (): Promise<void> => {
-    if (!hasKey) return setKeyOpen(true)
+    if (!user) return void login()
     if (!sfxPrompt.trim() || sfxBusy) return
     setSfxBusy(true)
     const r = await window.api.sfxGenerate(sfxPrompt, sfxDur)
     setSfxBusy(false)
     if (r.needKey) {
       setSfxOpen(false)
-      setKeyOpen(true)
+      setUser(null)
     }
     if (r.error || !r.item) return say(t(r.error || '生成失败'), 2600)
     setSfx((l) => [r.item!, ...l])
@@ -629,18 +648,29 @@ function App(): React.JSX.Element {
           </button>
           <button
             className="tool"
-            title="API Key"
-            onClick={() => setKeyOpen(true)}
+            title={user ? user.name || user.email : t(loggingIn ? '等待浏览器授权…' : '登录')}
+            onClick={() => (user ? setPop(pop === 'account' ? '' : 'account') : void login())}
           >
-            <svg {...TOOL_ICON}>
-              <circle cx="8" cy="15" r="4" />
-              <path d="M11 12l9-9M16 7l3 3" />
-            </svg>
+            {user?.avatar ? (
+              <img className="user-img" src={user.avatar} alt="" />
+            ) : (
+              <svg {...TOOL_ICON}>
+                <circle cx="12" cy="8" r="3.5" />
+                <path d="M5 20c0-3.9 3.1-6 7-6s7 2.1 7 6" />
+              </svg>
+            )}
           </button>
           {pop === 'notice' && (
             <div className="pop">
               <b>{t('通知')}</b>
               <p>{t('欢迎使用 FineVoice Changer。暂无新消息。')}</p>
+            </div>
+          )}
+          {pop === 'account' && user && (
+            <div className="pop">
+              <b>{user.name || user.email}</b>
+              {user.name && user.email && <p>{user.email}</p>}
+              <button onClick={() => void logout()}>{t('退出登录')}</button>
             </div>
           )}
         </div>
@@ -678,6 +708,16 @@ function App(): React.JSX.Element {
             <svg {...ICON}>
               <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
               <path d="M14 3v5h5M9 17v-3M12 17v-6M15 17v-2" />
+            </svg>
+          </button>
+          <button
+            className={view === 'models' ? 'active' : ''}
+            title={t('模型管理')}
+            onClick={() => setView('models')}
+          >
+            <svg {...ICON}>
+              <path d="M12 3v12M7 10l5 5 5-5" />
+              <path d="M5 20h14" />
             </svg>
           </button>
           <span className="rail-sep" />
@@ -780,6 +820,8 @@ function App(): React.JSX.Element {
             </>
           ) : view === 'about' ? (
             <About say={say} />
+          ) : view === 'models' ? (
+            <Models say={say} />
           ) : view === 'shortcuts' ? (
             <div className="settings">
               <section className="set-card">
@@ -955,7 +997,7 @@ function App(): React.JSX.Element {
                 ))}
                 <button
                   className="sfx-open"
-                  onClick={() => (hasKey ? setSfxOpen(true) : setKeyOpen(true))}
+                  onClick={() => (user ? setSfxOpen(true) : void login())}
                 >
                   {sfxBusy ? t('生成中…') : t('✨ AI 生成音效')}
                 </button>
@@ -1154,7 +1196,7 @@ function App(): React.JSX.Element {
         </main>
 
         <aside
-          className={`inspector ${s.panelOpen && view !== 'settings' && view !== 'about' && view !== 'shortcuts' ? 'open' : ''}`}
+          className={`inspector ${s.panelOpen && view !== 'settings' && view !== 'about' && view !== 'shortcuts' && view !== 'models' ? 'open' : ''}`}
           aria-hidden={!s.panelOpen}
         >
           <div className="insp-inner">
@@ -1259,7 +1301,7 @@ function App(): React.JSX.Element {
         </aside>
       </div>
 
-      {['files', 'shortcuts', 'settings', 'about'].includes(view) && !barPeek && (
+      {['files', 'models', 'shortcuts', 'settings', 'about'].includes(view) && !barPeek && (
         <button
           className={`bar-mini ${isLive ? 'live' : ''}`}
           title={t('展开控制条')}
@@ -1269,7 +1311,7 @@ function App(): React.JSX.Element {
         </button>
       )}
       <footer
-        className={`bar ${['files', 'shortcuts', 'settings', 'about'].includes(view) && !barPeek ? 'away' : ''}`}
+        className={`bar ${['files', 'models', 'shortcuts', 'settings', 'about'].includes(view) && !barPeek ? 'away' : ''}`}
         onMouseLeave={() => setBarPeek(false)}
       >
         <button
@@ -1421,7 +1463,7 @@ function App(): React.JSX.Element {
       {cvOpen && (
         <CustomVoiceModal
           onClose={() => setCvOpen(false)}
-          onNeedKey={() => setKeyOpen(true)}
+          onNeedKey={() => void login()}
           onCreated={(id, name, avatar) => {
             const v: Voice = {
               id: `ai-custom-${id}`,
@@ -1438,17 +1480,6 @@ function App(): React.JSX.Element {
             setCvOpen(false)
             setCat('AI')
             say(t('已创建：{name}', { name }))
-          }}
-        />
-      )}
-      {keyOpen && (
-        <ApiKeyModal
-          hasKey={hasKey}
-          onClose={() => setKeyOpen(false)}
-          onSaved={(has) => {
-            setHasKey(has)
-            setKeyOpen(false)
-            say(t(has ? 'API Key 已保存' : 'API Key 已清除'))
           }}
         />
       )}

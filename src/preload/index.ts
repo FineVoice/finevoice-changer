@@ -26,8 +26,6 @@ const api = {
     ipcRenderer.invoke('file:process', samples, sampleRate, s),
   fileSave: (name: string, data: Uint8Array): Promise<string> =>
     ipcRenderer.invoke('file:save', name, data),
-  apiKeyHas: (): Promise<boolean> => ipcRenderer.invoke('apikey:has'),
-  apiKeySet: (key: string): Promise<string> => ipcRenderer.invoke('apikey:set', key),
   sfxGenerate: (prompt: string, duration: number): Promise<unknown> =>
     ipcRenderer.invoke('sfx:generate', prompt, duration),
   sfxList: (): Promise<unknown> => ipcRenderer.invoke('sfx:list'),
@@ -39,7 +37,24 @@ const api = {
     ipcRenderer.invoke('speaker:create', path),
   speakerRead: (path: string): Promise<Uint8Array | null> =>
     ipcRenderer.invoke('speaker:read', path),
-  speakerDelete: (id: string): Promise<void> => ipcRenderer.invoke('speaker:delete', id)
+  speakerDelete: (id: string): Promise<void> => ipcRenderer.invoke('speaker:delete', id),
+  modelsList: (): Promise<unknown> => ipcRenderer.invoke('models:list'),
+  modelsDownload: (id: string): Promise<{ error?: string }> =>
+    ipcRenderer.invoke('models:download', id),
+  modelsCancel: (id: string): Promise<void> => ipcRenderer.invoke('models:cancel', id),
+  modelsDelete: (id: string): Promise<void> => ipcRenderer.invoke('models:delete', id),
+  modelsReveal: (): Promise<string> => ipcRenderer.invoke('models:reveal'),
+  authStatus: (): Promise<unknown> => ipcRenderer.invoke('auth:status'),
+  authLogin: (): Promise<{ user?: unknown; error?: string }> => ipcRenderer.invoke('auth:login'),
+  authCancel: (): Promise<void> => ipcRenderer.invoke('auth:cancel'),
+  authLogout: (): Promise<void> => ipcRenderer.invoke('auth:logout'),
+  onModelsProgress: (
+    cb: (p: { id: string; received: number; total: number; verifying?: boolean }) => void
+  ): (() => void) => {
+    const fn = (_e: unknown, p: { id: string; received: number; total: number; verifying?: boolean }): void => cb(p)
+    ipcRenderer.on('models:progress', fn)
+    return () => ipcRenderer.removeListener('models:progress', fn)
+  }
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

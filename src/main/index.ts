@@ -2,8 +2,9 @@ import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron'
 import { writeFile } from 'fs/promises'
 import { existsSync } from 'fs'
 import { loadNative, type VoiceSettings } from './native'
-import { registerApiKey } from './apikey'
 import { registerSpeaker, speakerPath } from './speaker'
+import { registerModels } from './models'
+import { registerAuth } from './auth'
 import { registerSfx } from './sfx'
 import { registerVcable } from './vcable'
 import { registerShortcuts } from './shortcuts'
@@ -68,8 +69,9 @@ app.whenReady().then(() => {
   // IPC test
   ipcMain.on('ping', () => console.log('pong'))
 
-  registerApiKey()
   registerSpeaker()
+  registerModels()
+  registerAuth()
   ipcMain.handle('app:version', () => app.getVersion())
   ipcMain.handle('window:dim', (e, on: boolean) => {
     if (process.platform !== 'win32') return

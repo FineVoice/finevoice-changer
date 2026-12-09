@@ -2,9 +2,9 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'fs'
 import { basename, extname, join } from 'path'
 import { randomUUID } from 'crypto'
-import { getApiKey } from './apikey'
+import { clearAuth, getToken } from './auth'
 
-const ENDPOINT = 'https://agent.finevoice.io/v1/api/render/speaker'
+const ENDPOINT = import.meta.env.MAIN_VITE_SPEAKER_API_URL
 const MAX_BYTES = 5 * 1024 * 1024
 const SPK_BYTES = 1024
 const EXT = ['wav', 'mp3', 'm4a', 'flac', 'ogg', 'aac']
@@ -39,8 +39,8 @@ function detailOf(body: unknown): string {
 }
 
 async function create(path: string): Promise<SpeakerResult> {
-  const token = getApiKey()
-  if (!token) return { needKey: true, error: '请先填写 API Key' }
+  const token = getToken()
+  if (!token) return { needKey: true, error: '请先登录' }
   const ext = extname(path).slice(1).toLowerCase()
   if (!EXT.includes(ext)) return { error: '不支持的音频格式' }
   if (statSync(path).size > MAX_BYTES) return { error: '音频不能超过 5MB' }
@@ -61,7 +61,10 @@ async function create(path: string): Promise<SpeakerResult> {
   const body = await res.json().catch(() => null)
   if (!res.ok) {
     const detail = detailOf(body)
-    if (res.status === 401) return { needKey: true, error: 'API Key 无效或已过期' }
+    if (res.status === 401) {
+      clearAuth()
+      return { needKey: true, error: '登录已过期，请重新登录' }
+    }
     if (res.status === 413) return { error: '音频不能超过 5MB' }
     if (res.status === 429) {
       const wait = res.headers.get('retry-after')
