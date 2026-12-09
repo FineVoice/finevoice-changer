@@ -4,6 +4,10 @@ export interface VoiceParams {
   reverb: number // 0..100
   echo: number // 0..100
   distortion: number // 0..100
+  ring?: number // 0..100 环调（机器人）
+  chorus?: number // 0..100 合唱
+  tremolo?: number // 0..100 颤音
+  phone?: number // 0..100 电话/对讲机
 }
 
 export interface Voice {
@@ -21,12 +25,20 @@ export interface Voice {
 
 export const CATEGORIES = ['全部', 'AI', 'FPS', '角色', '搞怪', '深沉', '高音', '机械', '环境', '我的']
 
-const p = (pitch = 0, formant = 0, reverb = 0, echo = 0, distortion = 0): VoiceParams => ({
+const p = (
+  pitch = 0,
+  formant = 0,
+  reverb = 0,
+  echo = 0,
+  distortion = 0,
+  fx: Pick<VoiceParams, 'ring' | 'chorus' | 'tremolo' | 'phone'> = {}
+): VoiceParams => ({
   pitch,
   formant,
   reverb,
   echo,
-  distortion
+  distortion,
+  ...fx
 })
 
 export const VOICES: Voice[] = [
@@ -121,7 +133,55 @@ export const VOICES: Voice[] = [
     params: p(-2, -15, 5, 25, 40)
   },
   { id: 'cave', name: '山洞', emoji: '🕳️', hue: 270, category: '环境', params: p(-1, 0, 80, 50) },
-  { id: 'hall', name: '大厅', emoji: '🏛️', hue: 200, category: '环境', params: p(0, 0, 65, 15) }
+  { id: 'hall', name: '大厅', emoji: '🏛️', hue: 200, category: '环境', params: p(0, 0, 65, 15) },
+  {
+    id: 'phone',
+    name: '电话里的声音',
+    emoji: '☎️',
+    hue: 45,
+    category: 'FPS',
+    params: p(0, 0, 0, 0, 15, { phone: 100 })
+  },
+  {
+    id: 'walkie',
+    name: '对讲机',
+    emoji: '📡',
+    hue: 95,
+    category: 'FPS',
+    params: p(0, -5, 0, 0, 35, { phone: 100, tremolo: 10 })
+  },
+  {
+    id: 'ghost',
+    name: '幽灵',
+    emoji: '👻',
+    hue: 250,
+    category: '搞怪',
+    params: p(-2, -20, 70, 40, 0, { chorus: 70, tremolo: 35 })
+  },
+  {
+    id: 'alien2',
+    name: '外星生物',
+    emoji: '🛸',
+    hue: 150,
+    category: '搞怪',
+    params: p(5, 25, 25, 20, 0, { ring: 45, tremolo: 25, chorus: 30 })
+  },
+  {
+    id: 'robot2',
+    name: '机器人 2.0',
+    emoji: '🦿',
+    hue: 175,
+    category: '机械',
+    params: p(-1, -10, 5, 10, 20, { ring: 70, chorus: 20 })
+  },
+  {
+    id: 'dalek',
+    name: '戴立克',
+    emoji: '🔊',
+    hue: 215,
+    category: '机械',
+    params: p(-3, -20, 0, 0, 30, { ring: 100 })
+  }
 ]
 
 export interface Pad {

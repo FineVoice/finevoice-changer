@@ -9,6 +9,10 @@ pub struct Params {
     pub reverb: f32,     // 0..100
     pub echo: f32,       // 0..100
     pub distortion: f32, // 0..100
+    pub ring: f32,       // 0..100, ring modulator mix
+    pub chorus: f32,     // 0..100
+    pub tremolo: f32,    // 0..100
+    pub phone: f32,      // 0..100, telephone band-pass mix
     pub input_gain: f32, // 0..100
     pub gate: bool,
     pub suppress: bool,
@@ -22,6 +26,10 @@ impl Default for Params {
             reverb: 0.0,
             echo: 0.0,
             distortion: 0.0,
+            ring: 0.0,
+            chorus: 0.0,
+            tremolo: 0.0,
+            phone: 0.0,
             input_gain: 80.0,
             gate: true,
             suppress: true,
@@ -85,6 +93,14 @@ impl Biquad {
         let alpha = w.sin() / (2.0 * q);
         let cs = w.cos();
         self.set(1.0, -2.0 * cs, 1.0, 1.0 + alpha, -2.0 * cs, 1.0 - alpha);
+    }
+
+    fn pass(&mut self, sr: f32, freq: f32, q: f32, high: bool) {
+        let w = 2.0 * PI * freq / sr;
+        let alpha = w.sin() / (2.0 * q);
+        let cs = w.cos();
+        let (b0, b1) = if high { ((1.0 + cs) / 2.0, -(1.0 + cs)) } else { ((1.0 - cs) / 2.0, 1.0 - cs) };
+        self.set(b0, b1, b0, 1.0 + alpha, -2.0 * cs, 1.0 - alpha);
     }
 
     #[inline]
@@ -431,11 +447,28 @@ pub struct Chain {
     echo_i: usize,
     limiter_env: f32,
     last_formant: f32,
+    phone: [Biquad; 4],
+    chorus_buf: Vec<f32>,
+    chorus_i: usize,
+    ring_ph: f32,
+    trem_ph: f32,
+    cho_ph: f32,
 }
 
 impl Chain {
     pub fn new(sr: f32) -> Self {
+        let mut phone = [Biquad::passthrough(); 4];
+        phone[0].pass(sr, 320.0, 0.8, true);
+        phone[1].pass(sr, 320.0, 0.8, true);
+        phone[2].pass(sr, 3200.0, 0.8, false);
+        phone[3].pass(sr, 3200.0, 0.8, false);
         Self {
+            phone,
+            chorus_buf: vec![0.0; (sr * 0.06) as usize + 2],
+            chorus_i: 0,
+            ring_ph: 0.0,
+            trem_ph: 0.0,
+            cho_ph: 0.0,
             sr,
             suppressor: FeedbackSuppressor::new(sr),
             gate: Gate::new(sr),
@@ -466,6 +499,13 @@ impl Chain {
         let echo_wet = p.echo / 100.0 * 0.7;
         let rev_wet = p.reverb / 100.0 * 0.9;
         let dry = 1.0 - p.reverb / 100.0 * 0.3;
+        let ring = p.ring / 100.0;
+        let trem = p.tremolo / 100.0 * 0.85;
+        let cho = p.chorus / 100.0;
+        let phone = p.phone / 100.0;
+        let tau = 2.0 * PI;
+        let (ring_step, trem_step, cho_step) = (tau * 55.0 / self.sr, tau * 5.5 / self.sr, tau * 0.9 / self.sr);
+        let cl = self.chorus_buf.len();
 
         for (o, &i) in out.iter_mut().zip(input) {
             let mut x = self.suppressor.process(i * gain, p.suppress);
@@ -474,6 +514,35 @@ impl Chain {
             x = self.high.run(self.low.run(x));
             if k > 0.0 {
                 x = ((1.0 + k) * x) / (1.0 + k * x.abs());
+            }
+            if phone > 0.0 {
+                let mut b = x;
+                for f in self.phone.iter_mut() {
+                    b = f.run(b);
+                }
+                x = x * (1.0 - phone) + b * 1.6 * phone;
+            }
+            if ring > 0.0 {
+                x = x * (1.0 - ring) + x * self.ring_ph.sin() * ring * 1.4;
+                self.ring_ph = (self.ring_ph + ring_step) % tau;
+            }
+            if trem > 0.0 {
+                x *= 1.0 - trem * (0.5 + 0.5 * self.trem_ph.sin());
+                self.trem_ph = (self.trem_ph + trem_step) % tau;
+            }
+            if cho > 0.0 {
+                self.chorus_buf[self.chorus_i] = x;
+                let tap = |delay: f32, buf: &[f32], i: usize| {
+                    let pos = (i as f32 - delay + cl as f32) % cl as f32;
+                    let (a, f) = (pos as usize % cl, pos.fract());
+                    buf[a] * (1.0 - f) + buf[(a + 1) % cl] * f
+                };
+                let d1 = (0.016 + 0.004 * self.cho_ph.sin()) * self.sr;
+                let d2 = (0.024 + 0.004 * (self.cho_ph * 1.27 + 1.5).sin()) * self.sr;
+                let wet = (tap(d1, &self.chorus_buf, self.chorus_i) + tap(d2, &self.chorus_buf, self.chorus_i)) * 0.5;
+                x = x * (1.0 - cho * 0.3) + wet * cho * 0.8;
+                self.chorus_i = (self.chorus_i + 1) % cl;
+                self.cho_ph = (self.cho_ph + cho_step) % tau;
             }
             let delayed = self.echo_buf[self.echo_i];
             self.echo_buf[self.echo_i] = x + delayed * 0.4;

@@ -46,6 +46,10 @@ declare global {
         reverb: number
         echo: number
         distortion: number
+        ring?: number
+        chorus?: number
+        tremolo?: number
+        phone?: number
         inputGain: number
         outputVolume: number
         virtualVolume: number
@@ -62,6 +66,10 @@ declare global {
           reverb: number
           echo: number
           distortion: number
+          ring?: number
+          chorus?: number
+          tremolo?: number
+          phone?: number
           inputGain: number
           outputVolume: number
           virtualVolume: number

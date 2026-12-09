@@ -14,6 +14,10 @@ export interface VoiceSettings {
   reverb: number
   echo: number
   distortion: number
+  ring?: number
+  chorus?: number
+  tremolo?: number
+  phone?: number
   inputGain: number
   outputVolume: number
   virtualVolume: number

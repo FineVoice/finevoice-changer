@@ -5,6 +5,7 @@ import { LANGUAGES, defaultLang, setLang, t, type Lang } from './i18n'
 import { FileVoice } from './FileVoice'
 import { About, GameBackdrop } from './About'
 import { Models } from './Models'
+import { Onboarding, shouldShowGuide } from './Onboarding'
 import {
   CATEGORIES,
   PADS,
@@ -234,6 +235,7 @@ function App(): React.JSX.Element {
   const [saving, setSaving] = useState(false)
   const [saveName, setSaveName] = useState('')
   const [toast, setToast] = useState('')
+  const [guide, setGuide] = useState(shouldShowGuide)
   const [pop, setPop] = useState<'' | 'notice' | 'account'>('')
   const [cvOpen, setCvOpen] = useState(false)
   const [loggingIn, setLoggingIn] = useState(false)
@@ -331,6 +333,25 @@ function App(): React.JSX.Element {
 
   const cable = devices.find((d) => !d.isInput && /^cable input/i.test(d.name))?.name ?? ''
   const virt = s.virtualMic ? cable : ''
+  const vcPending = !cable && localStorage.getItem('fv-vc-pending') === '1'
+  if (cable && localStorage.getItem('fv-vc-pending')) localStorage.removeItem('fv-vc-pending')
+
+  // First use installs the driver; the user restarts the PC themselves.
+  const toggleVirtual = (): void => {
+    if (cable) return set({ virtualMic: !s.virtualMic })
+    if (vcBusy) return
+    if (vcPending) return say(t('驱动已安装，请手动重启电脑后生效'), 4000)
+    setVcBusy(true)
+    say(t('正在从 VB-Audio 官网下载…'), 3000)
+    void window.api.vcableInstall().then((err) => {
+      setVcBusy(false)
+      if (!err) {
+        localStorage.setItem('fv-vc-pending', '1')
+        set({ virtualMic: true })
+      }
+      say(err ? t(err) : t('安装程序已启动，安装完成后重启电脑'), 5000)
+    })
+  }
 
   const level = useVoiceEngine(
     !s.muted && (s.live || s.hearMyself),
@@ -1250,6 +1271,10 @@ function App(): React.JSX.Element {
                 <Slider label={t('混响')} value={params.reverb} onChange={up('reverb')} />
                 <Slider label={t('回声')} value={params.echo} onChange={up('echo')} />
                 <Slider label={t('失真')} value={params.distortion} onChange={up('distortion')} />
+                <Slider label={t('环调')} value={params.ring ?? 0} onChange={up('ring')} />
+                <Slider label={t('合唱')} value={params.chorus ?? 0} onChange={up('chorus')} />
+                <Slider label={t('颤音')} value={params.tremolo ?? 0} onChange={up('tremolo')} />
+                <Slider label={t('电话声')} value={params.phone ?? 0} onChange={up('phone')} />
                 <div className="insp-actions">
                   {saving ? (
                     <>
@@ -1334,17 +1359,6 @@ function App(): React.JSX.Element {
           )}
         </button>
         <button
-          className={`bar-main ${isLive ? 'live' : ''}`}
-          style={{ ['--lv' as string]: level }}
-          onClick={toggleLive}
-          onWheel={(e) => step(e.deltaY > 0 ? 1 : -1)}
-          title={t('开/关变声（空格），滚轮切换声音')}
-        >
-          <span className="bar-face">
-            <Face v={voice} />
-          </span>
-        </button>
-        <button
           className={`bar-btn ${s.hearMyself ? 'on' : ''}`}
           onClick={() => set({ hearMyself: !s.hearMyself })}
           title={t('听自己（H）')}
@@ -1356,18 +1370,45 @@ function App(): React.JSX.Element {
           </svg>
         </button>
         <button
-          className={`bar-btn small ${devMenu ? 'on' : ''}`}
+          className={`bar-main ${isLive ? 'live' : ''}`}
+          style={{ ['--lv' as string]: level }}
+          onClick={toggleLive}
+          onWheel={(e) => step(e.deltaY > 0 ? 1 : -1)}
+          title={t('开/关变声（空格），滚轮切换声音')}
+        >
+          <span className="bar-face">
+            <Face v={voice} />
+          </span>
+        </button>
+        <button
+          className={`bar-btn ${cable && s.virtualMic ? 'on' : ''}`}
+          role="switch"
+          aria-checked={!!cable && s.virtualMic}
+          disabled={vcBusy}
+          onClick={toggleVirtual}
+          title={`${t('虚拟麦克风')} · ${
+            cable
+              ? s.virtualMic
+                ? t('已开启')
+                : t('已关闭')
+              : vcPending
+                ? t('请重启电脑后生效')
+                : t('首次使用需安装驱动')
+          }`}
+        >
+          <svg {...ICON}>
+            <path d="M4 9v6M8 6v12M12 3v18M16 6v12M20 9v6" />
+          </svg>
+        </button>
+        <button
+          className={`bar-btn ${devMenu ? 'on' : ''}`}
           onClick={() => setDevMenu((v) => !v)}
           title={t('输入 / 输出设置')}
         >
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-            <path
-              d={devMenu ? 'M3 5l4 4 4-4' : 'M3 9l4-4 4 4'}
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
+          <svg {...ICON}>
+            <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+            <circle cx="16" cy="7" r="2" />
+            <circle cx="8" cy="17" r="2" />
           </svg>
         </button>
         {devMenu && (
@@ -1399,24 +1440,26 @@ function App(): React.JSX.Element {
               unit="%"
               onChange={(v) => set({ hearVolume: v })}
             />
-            <button
-              className="dev-more"
-              onClick={() => {
-                setDevMenu(false)
-                set({ panelOpen: true })
-              }}
-            >
-              {t('声音调节 ›')}
-            </button>
-            <button
-              className="dev-more"
-              onClick={() => {
-                setDevMenu(false)
-                setView('settings')
-              }}
-            >
-              {t('更多音频设置 ⚙')}
-            </button>
+            <div className="dev-links">
+              <button
+                className="dev-more"
+                onClick={() => {
+                  setDevMenu(false)
+                  set({ panelOpen: true })
+                }}
+              >
+                {t('声音调节 ›')}
+              </button>
+              <button
+                className="dev-more"
+                onClick={() => {
+                  setDevMenu(false)
+                  setView('settings')
+                }}
+              >
+                {t('更多音频设置 ⚙')}
+              </button>
+            </div>
           </div>
         )}
       </footer>
@@ -1482,6 +1525,18 @@ function App(): React.JSX.Element {
             setCat('AI')
             say(t('已创建：{name}', { name }))
           }}
+        />
+      )}
+
+      {guide && (
+        <Onboarding
+          inputs={inputs}
+          outputs={outputs}
+          inputDevice={s.inputDevice}
+          outputDevice={s.outputDevice}
+          onInput={(inputDevice) => set({ inputDevice })}
+          onOutput={(outputDevice) => set({ outputDevice })}
+          onClose={() => setGuide(false)}
         />
       )}
 
