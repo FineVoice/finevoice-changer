@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, dialog, screen } from 'electron'
 import { writeFile } from 'fs/promises'
 import { existsSync } from 'fs'
 import { loadNative, type VoiceSettings } from './native'
@@ -20,13 +20,14 @@ function createWindow(): void {
     minWidth: 900,
     minHeight: 600,
     show: false,
-    backgroundColor: '#08080e',
     autoHideMenuBar: true,
-    titleBarStyle: 'hidden',
-    trafficLightPosition: { x: 16, y: 16 },
     ...(process.platform === 'win32'
-      ? { titleBarOverlay: { color: '#08080e', symbolColor: '#ecebff', height: 47 } }
-      : {}),
+      ? { frame: false, transparent: true, hasShadow: false, backgroundColor: '#00000000' }
+      : {
+          backgroundColor: '#08080e',
+          titleBarStyle: 'hidden' as const,
+          trafficLightPosition: { x: 16, y: 16 }
+        }),
     icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -72,13 +73,27 @@ app.whenReady().then(() => {
   registerModels()
   registerAuth()
   ipcMain.handle('app:version', () => app.getVersion())
-  ipcMain.handle('window:dim', (e, on: boolean) => {
-    if (process.platform !== 'win32') return
-    BrowserWindow.fromWebContents(e.sender)?.setTitleBarOverlay({
-      color: on ? '#030305' : '#08080e',
-      symbolColor: on ? '#5e5e66' : '#ecebff',
-      height: 47
-    })
+  ipcMain.handle('window:min', (e) => BrowserWindow.fromWebContents(e.sender)?.minimize())
+  ipcMain.handle('window:close', (e) => BrowserWindow.fromWebContents(e.sender)?.close())
+  ipcMain.handle('window:get-bounds', (e) => BrowserWindow.fromWebContents(e.sender)?.getBounds())
+  ipcMain.handle('window:set-bounds', (e, b: Electron.Rectangle) => {
+    BrowserWindow.fromWebContents(e.sender)?.setBounds(b)
+  })
+  // 透明窗口无法使用系统最大化，手动铺满工作区并记住原尺寸
+  const restore = new WeakMap<BrowserWindow, Electron.Rectangle>()
+  ipcMain.handle('window:toggle-max', (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender)
+    if (!win) return false
+    const prev = restore.get(win)
+    if (prev) {
+      restore.delete(win)
+      win.setBounds(prev)
+      return false
+    }
+    const b = win.getBounds()
+    restore.set(win, b)
+    win.setBounds(screen.getDisplayMatching(b).workArea)
+    return true
   })
   registerSfx()
   registerVcable()

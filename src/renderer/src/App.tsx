@@ -6,6 +6,7 @@ import { FileVoice } from './FileVoice'
 import { About, GameBackdrop } from './About'
 import { Models } from './Models'
 import { Onboarding, shouldShowGuide } from './Onboarding'
+import { WindowFrame } from './WindowFrame'
 import {
   CATEGORIES,
   PADS,
@@ -304,10 +305,8 @@ function App(): React.JSX.Element {
 
   useEffect(() => setBarPeek(false), [view])
 
-  const modalOpen = cvOpen || sfxOpen
-  useEffect(() => {
-    void window.api.windowDim(modalOpen)
-  }, [modalOpen])
+  const isMac = navigator.userAgent.includes('Mac')
+  const [maxed, setMaxed] = useState(false)
 
   useEffect(() => {
     if (!pop) return
@@ -597,7 +596,7 @@ function App(): React.JSX.Element {
 
   return (
     <div
-      className={`app ${navigator.userAgent.includes('Mac') ? 'mac' : 'win'}`}
+      className={`app ${isMac ? 'mac' : 'win'} ${maxed ? 'maxed' : ''}`}
       style={{ ['--hue' as string]: voice.hue }}
     >
       <header className={`top ${isLive ? 'live' : ''}`} style={{ ['--lv' as string]: level }}>
@@ -1527,6 +1526,8 @@ function App(): React.JSX.Element {
           }}
         />
       )}
+
+      {!isMac && <WindowFrame onMax={setMaxed} />}
 
       {guide && (
         <Onboarding

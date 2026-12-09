@@ -2,12 +2,17 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 
 // Custom APIs for renderer
+type Rect = { x: number; y: number; width: number; height: number }
 const api = {
   listDevices: (): Promise<{ name: string; isInput: boolean; isDefault: boolean }[]> =>
     ipcRenderer.invoke('audio:list-devices'),
   nativeVersion: (): Promise<string> => ipcRenderer.invoke('audio:native-version'),
   appVersion: (): Promise<string> => ipcRenderer.invoke('app:version'),
-  windowDim: (on: boolean): Promise<void> => ipcRenderer.invoke('window:dim', on),
+  windowMin: (): Promise<void> => ipcRenderer.invoke('window:min'),
+  windowClose: (): Promise<void> => ipcRenderer.invoke('window:close'),
+  windowToggleMax: (): Promise<boolean> => ipcRenderer.invoke('window:toggle-max'),
+  windowBounds: (): Promise<Rect> => ipcRenderer.invoke('window:get-bounds'),
+  windowSetBounds: (b: Rect): Promise<void> => ipcRenderer.invoke('window:set-bounds', b),
   engineStart: (input: string, output: string, virtual: string, ai = ''): Promise<string> =>
     ipcRenderer.invoke('engine:start', input, output, virtual, ai),
   engineStop: (): Promise<void> => ipcRenderer.invoke('engine:stop'),

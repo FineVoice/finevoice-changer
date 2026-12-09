@@ -1281,3 +1281,56 @@ select,
 .dev-menu { transform-origin: calc(100% - 43px) 100%; }
 .bar-face { overflow: visible; }
 .bar-face .face-img { width: 1.25em; height: 1.25em; object-fit: contain; border-radius: 0; }
+
+/* Frameless transparent window: rounded corners, shadow, custom controls */
+body { background: transparent; }
+.app.win {
+  height: calc(100% - 40px);
+  margin: 20px;
+  border-radius: 24px;
+  transform: translateZ(0);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+.app.win.maxed { height: 100%; margin: 0; border-radius: 0; box-shadow: none; }
+.app.win::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--line);
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 200;
+}
+.win-ctl {
+  position: absolute;
+  top: 10px;
+  right: 16px;
+  z-index: 40;
+  display: flex;
+  gap: 4px;
+  height: 28px;
+}
+.win-ctl button {
+  width: 34px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+.win-ctl,
+.win-ctl button,
+.win-ctl svg { -webkit-app-region: no-drag; }
+.win-ctl svg { width: 12px; height: 12px; fill: none; stroke: #b9bbd0; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+.win-ctl button:hover:not(:disabled) svg { stroke: #fff; }
+.win-ctl button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); border-color: transparent; }
+.win-ctl button.close:hover:not(:disabled) { background: #e5354b; }
+.win-rs { position: fixed; z-index: 300; -webkit-app-region: no-drag; }
+.win-rs.n, .win-rs.s { left: 14px; right: 14px; height: 6px; cursor: ns-resize; }
+.win-rs.e, .win-rs.w { top: 14px; bottom: 14px; width: 6px; cursor: ew-resize; }
+.win-rs.n { top: 0; } .win-rs.s { bottom: 0; } .win-rs.e { right: 0; } .win-rs.w { left: 0; }
+.win-rs.ne, .win-rs.nw, .win-rs.se, .win-rs.sw { width: 14px; height: 14px; }
+.win-rs.ne { top: 0; right: 0; cursor: nesw-resize; } .win-rs.sw { bottom: 0; left: 0; cursor: nesw-resize; }
+.win-rs.nw { top: 0; left: 0; cursor: nwse-resize; } .win-rs.se { bottom: 0; right: 0; cursor: nwse-resize; }

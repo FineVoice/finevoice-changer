@@ -34,7 +34,16 @@ declare global {
       listDevices: () => Promise<{ name: string; isInput: boolean; isDefault: boolean }[]>
       nativeVersion: () => Promise<string>
       appVersion: () => Promise<string>
-      windowDim: (on: boolean) => Promise<void>
+      windowMin: () => Promise<void>
+      windowClose: () => Promise<void>
+      windowToggleMax: () => Promise<boolean>
+      windowBounds: () => Promise<{ x: number; y: number; width: number; height: number }>
+      windowSetBounds: (b: {
+        x: number
+        y: number
+        width: number
+        height: number
+      }) => Promise<void>
       engineStart: (input: string, output: string, virtual: string, ai?: string) => Promise<string>
       vcableInstall: () => Promise<string>
       shortcutsSet: (items: { accel: string; id: string }[]) => Promise<string[]>
