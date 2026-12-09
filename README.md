@@ -1,8 +1,8 @@
-# FineVoice Changer
+﻿# FineVoice Changer
 
 A desktop [real-time voice changer](https://finevoice.ai/real-time-voice-changer) built with Electron, React, TypeScript and a native Rust audio engine.
 
-![FineVoice Changer](docs/screenshot.png)
+![FineVoice Changer](docs/app-home.png)
 
 ## Features
 
