@@ -176,7 +176,7 @@ Model files are not committed (`research/meanvc/models/` is git-ignored). To bui
 
 - MeanVC2: Apache-2.0, <https://github.com/ASLP-lab/MeanVC2>.
 - ONNX export approach: [iamjorj/voxel](https://github.com/iamjorj/voxel), MIT.
-- MeanVC2 was trained partly on the Emilia dataset, some of which carries a non-commercial license: check the terms before shipping the models commercially.
+- MeanVC2's code is Apache-2.0, and its authors list the Emilia dataset as training data. They do not state the data's license, so check the terms of the data and of each model you use before shipping commercially.
 - The `man.spk` sample voice is CC BY; keep its attribution when you redistribute it.
 - The speaker encoder ONNX on Hugging Face is CC BY-SA 3.0 (exported from the upstream checkpoint with our own script); see its `NOTICE` and `licenses/` before redistributing.
 

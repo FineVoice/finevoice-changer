@@ -24,13 +24,31 @@ const SOURCE = 'https://huggingface.co/DennisFs/MeanVC2-speaker-onnx'
 const mb = (n: number): string =>
   n >= 1e9 ? `${(n / 1e9).toFixed(2)} GB` : `${Math.round(n / 1e6)} MB`
 
+export type VoiceMode = 'online' | 'local'
+const MODE_KEY = 'fv-voice-mode'
+export const getVoiceMode = (): VoiceMode =>
+  localStorage.getItem(MODE_KEY) === 'local' ? 'local' : 'online'
+
 export function Models({ say }: { say: (msg: string) => void }): React.JSX.Element {
   const [items, setItems] = useState<Item[]>([])
   const [prog, setProg] = useState<Record<string, Prog>>({})
+  const [mode, setMode] = useState<VoiceMode>(getVoiceMode)
+  const pickMode = (m: VoiceMode): void => {
+    localStorage.setItem(MODE_KEY, m)
+    setMode(m)
+  }
 
+  const [folder, setFolder] = useState('')
   const refresh = useCallback(async () => {
     setItems((await window.api.modelsList()) as Item[])
+    setFolder(await window.api.modelsDir())
   }, [])
+
+  const changeDir = async (reset: boolean): Promise<void> => {
+    const r = await (reset ? window.api.modelsResetDir() : window.api.modelsChooseDir())
+    if (r.error) say(t(r.error))
+    await refresh()
+  }
 
   useEffect(() => {
     void refresh()
@@ -56,6 +74,22 @@ export function Models({ say }: { say: (msg: string) => void }): React.JSX.Eleme
 
   return (
     <div className="settings">
+      <section className="set-card">
+        <h3>{t('创建声音的推理方式')}</h3>
+        <p className="hint">
+          {mode === 'online'
+            ? t('上传录音到 FineVoice 服务生成，需要登录，无需下载模型。')
+            : t('录音只在本机处理，不上传、无需登录，需要先下载下方的说话人编码器。')}
+        </p>
+        <div className="tabs">
+          <button className={mode === 'online' ? 'active' : ''} onClick={() => pickMode('online')}>
+            {t('线上接口')}
+          </button>
+          <button className={mode === 'local' ? 'active' : ''} onClick={() => pickMode('local')}>
+            {t('本地模型')}
+          </button>
+        </div>
+      </section>
       <section className="set-card">
         <h3>{t('MeanVC2 模型')}</h3>
         <p className="hint">
@@ -106,7 +140,12 @@ export function Models({ say }: { say: (msg: string) => void }): React.JSX.Eleme
             </div>
           )
         })}
+        <p className="hint" style={{ wordBreak: 'break-all' }}>
+          {t('模型保存位置')}：{folder}
+        </p>
         <div className="model-foot">
+          <button onClick={() => void changeDir(false)}>{t('更改位置')}</button>
+          <button onClick={() => void changeDir(true)}>{t('恢复默认')}</button>
           <button onClick={() => void window.api.modelsReveal()}>{t('打开模型文件夹')}</button>
           <a href={SOURCE} target="_blank" rel="noreferrer">
             {t('模型来源')}

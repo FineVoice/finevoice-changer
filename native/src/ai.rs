@@ -71,15 +71,35 @@ pub struct MeanVc {
 }
 
 fn load(path: &Path) -> Result<Session, String> {
+    load_with(path, 1)
+}
+
+fn load_with(path: &Path, threads: usize) -> Result<Session, String> {
     static ENV: OnceLock<Environment> = OnceLock::new();
     if ENV.get().is_none() {
         let _ = ENV.set(ort::init().with_name("finevoice").build().map_err(err)?);
     }
     let mut builder = Session::builder(ENV.get().ok_or("ONNX Runtime 初始化失败")?)
         .map_err(err)?
-        .with_intra_threads(1)
+        .with_intra_threads(threads)
         .map_err(err)?;
     builder.commit_from_file(path).map_err(err)
+}
+
+/// Speaker encoder: 16 kHz mono PCM (first 15 s used) -> 256-dim embedding.
+pub fn extract_speaker(model: &str, samples: &[f32]) -> Result<Vec<f32>, String> {
+    let n = samples.len().min(15 * SAMPLE_RATE as usize);
+    if n < SAMPLE_RATE as usize {
+        return Err("音频太短".to_string());
+    }
+    let threads = std::thread::available_parallelism().map(|v| v.get()).unwrap_or(4).min(8);
+    let mut s = load_with(Path::new(model), threads)?;
+    let outs = s.run(vec![input("wav", f32t(&[1, n], samples[..n].to_vec())?)]).map_err(err)?;
+    let emb = outs["embedding"].try_extract_tensor::<f32>().map_err(err)?.1.to_vec();
+    if emb.len() != BN {
+        return Err(format!("说话人向量应为 {BN} 维"));
+    }
+    Ok(emb)
 }
 
 /// A speaker file is 256 little-endian f32 values.

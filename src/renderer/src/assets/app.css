@@ -331,7 +331,7 @@ kbd {
   position: absolute;
   top: 40px;
   right: 0;
-  z-index: 20;
+  z-index: 30;
   width: 240px;
   display: flex;
   flex-direction: column;

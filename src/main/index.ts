@@ -69,7 +69,6 @@ app.whenReady().then(() => {
   // IPC test
   ipcMain.on('ping', () => console.log('pong'))
 
-  registerSpeaker()
   registerModels()
   registerAuth()
   ipcMain.handle('app:version', () => app.getVersion())
@@ -85,6 +84,7 @@ app.whenReady().then(() => {
   registerVcable()
   registerShortcuts()
   const native = loadNative()
+  registerSpeaker(native)
   ipcMain.handle('audio:list-devices', () => native.listDevices())
   ipcMain.handle('audio:native-version', () => native.nativeVersion())
   ipcMain.handle('engine:start', (_e, input: string, output: string, virtual: string, ai = '') => {

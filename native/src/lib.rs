@@ -3,8 +3,34 @@ mod dsp;
 mod engine;
 
 use cpal::traits::{DeviceTrait, HostTrait};
-use napi::{Error, Result};
+use napi::bindgen_prelude::{AsyncTask, Buffer};
+use napi::{Env, Error, Result, Task};
 use napi_derive::napi;
+
+pub struct ExtractTask {
+    model: String,
+    samples: Vec<f32>,
+}
+
+impl Task for ExtractTask {
+    type Output = Vec<f32>;
+    type JsValue = Buffer;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        ai::extract_speaker(&self.model, &self.samples).map_err(Error::from_reason)
+    }
+
+    fn resolve(&mut self, _env: Env, out: Self::Output) -> Result<Self::JsValue> {
+        Ok(out.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>().into())
+    }
+}
+
+/// `samples` is little-endian f32 mono PCM at 16 kHz; resolves to 256 little-endian f32 values.
+#[napi]
+pub fn extract_speaker(model_path: String, samples: Buffer) -> AsyncTask<ExtractTask> {
+    let samples = samples.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+    AsyncTask::new(ExtractTask { model: model_path, samples })
+}
 
 #[napi(object)]
 pub struct AudioDevice {

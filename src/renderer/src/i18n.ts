@@ -59,6 +59,11 @@ const TABLE: Record<string, Entry> = {
   '下载完成': ['Download complete', 'Descarga completada', 'ダウンロード完了'],
   '正在校验…': ['Verifying…', 'Verificando…', '検証中…'],
   '打开模型文件夹': ['Open models folder', 'Abrir carpeta de modelos', 'モデルフォルダーを開く'],
+  '模型保存位置': ['Models location', 'Ubicación de modelos', 'モデルの保存場所'],
+  '更改位置': ['Change location', 'Cambiar ubicación', '場所を変更'],
+  '恢复默认': ['Reset to default', 'Restablecer', '既定に戻す'],
+  '下载进行中，无法更改路径': ['Cannot change the location while downloading', 'No se puede cambiar durante la descarga', 'ダウンロード中は変更できません'],
+  '无法使用该文件夹': ['Cannot use this folder', 'No se puede usar esta carpeta', 'このフォルダーは使用できません'],
   '模型来源': ['Source', 'Origen', '入手元'],
   '许可：CC BY-SA 3.0（源自 Microsoft UniSpeech）。请仅使用你本人或已获授权的声音。': ['License: CC BY-SA 3.0 (from Microsoft UniSpeech). Only use your own voice or one you have permission to use.', 'Licencia: CC BY-SA 3.0 (de Microsoft UniSpeech). Usa solo tu propia voz o una con permiso.', 'ライセンス：CC BY-SA 3.0（Microsoft UniSpeech 由来）。ご自身または許可を得た声のみ使用してください。'],
   '正在下载中': ['Already downloading', 'Ya se está descargando', 'ダウンロード中です'],
@@ -432,6 +437,22 @@ const TABLE: Record<string, Entry> = {
   '关注我们': ['Follow us', 'Síguenos', 'フォローする'],
 
   // main-process messages
+  '创建声音的推理方式': ['Voice creation method', 'Método para crear la voz', 'ボイス作成の方式'],
+  '上传录音到 FineVoice 服务生成，需要登录，无需下载模型。': ['The recording is uploaded to the FineVoice service. Requires sign-in; no model download needed.', 'La grabación se sube al servicio de FineVoice. Requiere iniciar sesión; no hace falta descargar modelos.', '録音は FineVoice サービスにアップロードされます。ログインが必要で、モデルのダウンロードは不要です。'],
+  '录音只在本机处理，不上传、无需登录，需要先下载下方的说话人编码器。': ['The recording is processed on this device only: no upload, no sign-in. Download a speaker encoder below first.', 'La grabación se procesa solo en este equipo: sin subida ni inicio de sesión. Descarga antes un codificador de voz abajo.', '録音はこの端末内でのみ処理され、アップロードもログインも不要です。先に下の話者エンコーダをダウンロードしてください。'],
+  '线上接口': ['Online API', 'API en línea', 'オンライン API'],
+  '请先在“模型”页下载说话人编码器': ['Download a speaker encoder on the Models page first', 'Descarga primero un codificador de voz en la página Modelos', '先にモデルページで話者エンコーダをダウンロードしてください'],
+  '音频太短': ['Audio is too short', 'El audio es demasiado corto', '音声が短すぎます'],
+  '本地提取失败': ['Local extraction failed', 'Falló la extracción local', 'ローカル抽出に失敗しました'],
+  '令牌撤销失败': ['Failed to revoke the token', 'No se pudo revocar el token', 'トークンの失効に失敗しました'],
+  '令牌撤销失败：网络异常': ['Failed to revoke the token: network error', 'No se pudo revocar el token: error de red', 'トークンの失効に失敗しました：ネットワークエラー'],
+  '登录失败': ['Sign-in failed', 'Error al iniciar sesión', 'ログインに失敗しました'],
+  '服务暂不可用': ['Service unavailable', 'Servicio no disponible', 'サービスを利用できません'],
+  '请求太频繁，请稍后重试': ['Too many requests. Please try again later.', 'Demasiadas solicitudes. Inténtalo más tarde.', 'リクエストが多すぎます。しばらくしてからお試しください'],
+  '音频不符合要求（需 3~30 秒清晰人声）': ['The audio does not meet the requirements (3-30 s of clear speech)', 'El audio no cumple los requisitos (3-30 s de voz clara)', '音声が要件を満たしていません（3〜30 秒のクリアな音声）'],
+  '服务返回异常': ['Unexpected response from the service', 'Respuesta inesperada del servicio', 'サービスから予期しない応答がありました'],
+  '声音文件异常，请重试': ['The voice file is invalid, please retry', 'El archivo de voz no es válido, inténtalo de nuevo', '声ファイルが不正です。再試行してください'],
+  '下载声音文件失败，请重试': ['Failed to download the voice file, please retry', 'No se pudo descargar el archivo de voz, inténtalo de nuevo', '声ファイルのダウンロードに失敗しました。再試行してください'],
   '请输入音效描述': ['Please describe the sound effect', 'Describe el efecto de sonido', 'サウンドの説明を入力してください'],
   '网络连接失败，请检查网络': ['Network error. Please check your connection.', 'Error de red. Comprueba tu conexión.', 'ネットワークに接続できません。接続を確認してください'],
   '提示词无效，请修改后重试': ['Invalid prompt. Please edit it and try again.', 'Descripción no válida. Modifícala e inténtalo de nuevo.', 'プロンプトが無効です。修正して再試行してください'],
@@ -460,6 +481,11 @@ export const setLang = (l: Lang): void => {
 }
 
 export function t(key: string, vars?: Record<string, string | number>): string {
+  if (current !== 'zh' && !TABLE[key]) {
+    // “文案（503）”形式的消息：翻译文案部分，状态码原样保留
+    const m = /^(.+)（(\d{3})）$/.exec(key)
+    if (m && TABLE[m[1]]) return `${t(m[1])} (${m[2]})`
+  }
   const text = current === 'zh' ? key : (TABLE[key]?.[INDEX[current]] ?? key)
   return vars ? text.replace(/\{(\w+)\}/g, (m, k: string) => String(vars[k] ?? m)) : text
 }

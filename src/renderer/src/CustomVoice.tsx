@@ -1,6 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { t } from './i18n'
+import { getVoiceMode } from './Models'
 import type { Voice } from './data'
+
+// 重采样到 16 kHz 单声道并只保留前 15 秒，返回 f32le 字节
+async function toPcm16k(buf: AudioBuffer): Promise<Uint8Array> {
+  const len = Math.ceil(Math.min(buf.duration, 15) * 16000)
+  const ctx = new OfflineAudioContext(1, len, 16000)
+  const src = ctx.createBufferSource()
+  src.buffer = buf
+  src.connect(ctx.destination)
+  src.start()
+  const out = await ctx.startRendering()
+  const pcm = out.getChannelData(0)
+  return new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength)
+}
 
 const MAX = 5 * 1024 * 1024
 const RULES = [
@@ -128,6 +142,22 @@ export function CustomVoiceModal(props: {
     if (!file || !name.trim() || busy) return
     setBusy(true)
     setError('')
+    if (getVoiceMode() === 'local') {
+      const buf = bufRef.current
+      if (!buf) {
+        setBusy(false)
+        return setError(t('音频无法播放'))
+      }
+      try {
+        const r = await window.api.speakerCreateLocal(await toPcm16k(buf))
+        setBusy(false)
+        if (r.error || !r.id) return setError(t(r.error || '创建失败'))
+        return props.onCreated(r.id, name.trim(), avatar)
+      } catch {
+        setBusy(false)
+        return setError(t('创建失败'))
+      }
+    }
     const r = await window.api.speakerCreate(file.path)
     setBusy(false)
     if (r.needKey) {

@@ -75,6 +75,7 @@ declare global {
       sfxRead: (id: string) => Promise<Uint8Array | null>
       sfxDelete: (id: string) => Promise<void>
       speakerPick: () => Promise<{ path: string; name: string; size: number } | null>
+      speakerCreateLocal: (samples: Uint8Array) => Promise<{ id?: string; error?: string }>
       speakerCreate: (path: string) => Promise<{ id?: string; error?: string; needKey?: boolean }>
       speakerRead: (path: string) => Promise<Uint8Array | null>
       speakerDelete: (id: string) => Promise<void>
@@ -83,10 +84,13 @@ declare global {
       modelsCancel: (id: string) => Promise<void>
       modelsDelete: (id: string) => Promise<void>
       modelsReveal: () => Promise<string>
+      modelsDir: () => Promise<string>
+      modelsChooseDir: () => Promise<{ dir?: string; error?: string }>
+      modelsResetDir: () => Promise<{ dir?: string; error?: string }>
       authStatus: () => Promise<AuthUser | null>
       authLogin: () => Promise<{ user?: AuthUser; error?: string }>
       authCancel: () => Promise<void>
-      authLogout: () => Promise<void>
+      authLogout: () => Promise<{ error?: string }>
       onModelsProgress: (
         cb: (p: { id: string; received: number; total: number; verifying?: boolean }) => void
       ) => () => void

@@ -289,10 +289,11 @@ function App(): React.JSX.Element {
     } else if (r.error) say(t(r.error))
   }
   const logout = async (): Promise<void> => {
-    await window.api.authLogout()
+    const r = await window.api.authLogout()
     setUser(null)
     setPop('')
-    say(t('已退出登录'))
+    if (r.error) say(t(r.error), 4000)
+    else say(t('已退出登录'))
   }
 
   useEffect(() => {

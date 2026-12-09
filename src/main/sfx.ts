@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from '
 import { join } from 'path'
 import { clearAuth, getToken } from './auth'
 
-const API_BASE_URL = import.meta.env.MAIN_VITE_SFX_API_URL
+import { SFX_API_URL as API_BASE_URL } from './config'
 const POLL_INTERVAL = 3000
 const POLL_TIMEOUT = 5 * 60 * 1000
 

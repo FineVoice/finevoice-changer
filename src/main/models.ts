@@ -1,6 +1,15 @@
-import { app, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { createHash } from 'crypto'
-import { createReadStream, existsSync, mkdirSync, renameSync, statSync, unlinkSync } from 'fs'
+import {
+  createReadStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  unlinkSync,
+  writeFileSync
+} from 'fs'
 import { open } from 'fs/promises'
 import { join } from 'path'
 
@@ -17,10 +26,24 @@ const ITEMS: Item[] = [
   { id: 'speaker-fp32', file: 'speaker.onnx', size: 1_300_000_000 }
 ]
 
+const defaultDir = (): string => join(app.getPath('userData'), 'models', 'speaker')
+const cfgFile = (): string => join(app.getPath('userData'), 'models-dir.txt')
+const customDir = (): string => {
+  try {
+    return readFileSync(cfgFile(), 'utf8').trim()
+  } catch {
+    return ''
+  }
+}
 const dir = (): string => {
-  const d = join(app.getPath('userData'), 'models', 'speaker')
-  mkdirSync(d, { recursive: true })
-  return d
+  const d = customDir() || defaultDir()
+  try {
+    mkdirSync(d, { recursive: true })
+    return d
+  } catch {
+    mkdirSync(defaultDir(), { recursive: true })
+    return defaultDir()
+  }
 }
 const find = (id: string): Item | undefined => ITEMS.find((i) => i.id === id)
 const finalPath = (i: Item): string => join(dir(), i.file)
@@ -145,4 +168,24 @@ export function registerModels(): void {
     for (const p of [finalPath(item), partPath(item)]) if (existsSync(p)) unlinkSync(p)
   })
   ipcMain.handle('models:reveal', () => shell.openPath(dir()))
+  ipcMain.handle('models:dir', () => dir())
+  ipcMain.handle('models:choose-dir', async (e) => {
+    if (active.size) return { error: '下载进行中，无法更改路径' }
+    const win = BrowserWindow.fromWebContents(e.sender)
+    const opts = { properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[], defaultPath: dir() }
+    const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+    if (r.canceled || !r.filePaths[0]) return {}
+    try {
+      mkdirSync(r.filePaths[0], { recursive: true })
+      writeFileSync(cfgFile(), r.filePaths[0])
+    } catch {
+      return { error: '无法使用该文件夹' }
+    }
+    return { dir: dir() }
+  })
+  ipcMain.handle('models:reset-dir', () => {
+    if (active.size) return { error: '下载进行中，无法更改路径' }
+    if (existsSync(cfgFile())) unlinkSync(cfgFile())
+    return { dir: dir() }
+  })
 }

@@ -33,6 +33,8 @@ const api = {
   sfxDelete: (id: string): Promise<void> => ipcRenderer.invoke('sfx:delete', id),
   speakerPick: (): Promise<{ path: string; name: string; size: number } | null> =>
     ipcRenderer.invoke('speaker:pick'),
+  speakerCreateLocal: (samples: Uint8Array): Promise<{ id?: string; error?: string }> =>
+    ipcRenderer.invoke('speaker:create-local', samples),
   speakerCreate: (path: string): Promise<{ id?: string; error?: string; needKey?: boolean }> =>
     ipcRenderer.invoke('speaker:create', path),
   speakerRead: (path: string): Promise<Uint8Array | null> =>
@@ -44,10 +46,15 @@ const api = {
   modelsCancel: (id: string): Promise<void> => ipcRenderer.invoke('models:cancel', id),
   modelsDelete: (id: string): Promise<void> => ipcRenderer.invoke('models:delete', id),
   modelsReveal: (): Promise<string> => ipcRenderer.invoke('models:reveal'),
+  modelsDir: (): Promise<string> => ipcRenderer.invoke('models:dir'),
+  modelsChooseDir: (): Promise<{ dir?: string; error?: string }> =>
+    ipcRenderer.invoke('models:choose-dir'),
+  modelsResetDir: (): Promise<{ dir?: string; error?: string }> =>
+    ipcRenderer.invoke('models:reset-dir'),
   authStatus: (): Promise<unknown> => ipcRenderer.invoke('auth:status'),
   authLogin: (): Promise<{ user?: unknown; error?: string }> => ipcRenderer.invoke('auth:login'),
   authCancel: (): Promise<void> => ipcRenderer.invoke('auth:cancel'),
-  authLogout: (): Promise<void> => ipcRenderer.invoke('auth:logout'),
+  authLogout: (): Promise<{ error?: string }> => ipcRenderer.invoke('auth:logout'),
   onModelsProgress: (
     cb: (p: { id: string; received: number; total: number; verifying?: boolean }) => void
   ): (() => void) => {

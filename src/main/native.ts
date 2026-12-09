@@ -30,6 +30,8 @@ export interface Native {
   engineSetAi(modelDir: string, speakerFile: string): void
   engineSet(s: VoiceSettings): void
   processBuffer(samples: Buffer, sampleRate: number, s: VoiceSettings): Buffer
+  /** 16 kHz mono f32le PCM -> 256 f32le speaker embedding. */
+  extractSpeaker(modelPath: string, samples: Buffer): Promise<Buffer>
   engineLevel(): number
   engineNotches(): number
 }

@@ -6,8 +6,7 @@ import { AddressInfo } from 'net'
 import { join } from 'path'
 import icon from '../../resources/icon.png?asset'
 
-const CLIENT_ID = import.meta.env.MAIN_VITE_OAUTH_CLIENT_ID
-const SITE = import.meta.env.MAIN_VITE_OAUTH_SITE
+import { OAUTH_CLIENT_ID as CLIENT_ID, OAUTH_SITE as SITE } from './config'
 const TIMEOUT_MS = 5 * 60_000
 
 export interface AuthUser {
@@ -44,6 +43,25 @@ export const getToken = (): string | null => load()?.agentToken || load()?.acces
 export function clearAuth(): void {
   cached = null
   if (existsSync(file())) unlinkSync(file())
+}
+
+// 本地令牌已先清除，撤销失败只提示、不阻塞退出
+async function revoke(token: string): Promise<string | null> {
+  try {
+    const resp = await fetch(`${SITE}/oauth/revoke`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        token,
+        token_type_hint: 'access_token',
+        client_id: CLIENT_ID
+      }),
+      signal: AbortSignal.timeout(10_000)
+    })
+    return resp.ok ? null : `令牌撤销失败（${resp.status}）`
+  } catch {
+    return '令牌撤销失败：网络异常'
+  }
 }
 
 const b64 = (b: Buffer): string => b.toString('base64url')
@@ -167,5 +185,10 @@ export function registerAuth(): void {
   ipcMain.handle('auth:status', () => load()?.user ?? null)
   ipcMain.handle('auth:login', () => login())
   ipcMain.handle('auth:cancel', () => cancel?.())
-  ipcMain.handle('auth:logout', () => clearAuth())
+  ipcMain.handle('auth:logout', async (): Promise<{ error?: string }> => {
+    const token = load()?.accessToken
+    clearAuth()
+    const error = token ? await revoke(token) : null
+    return error ? { error } : {}
+  })
 }

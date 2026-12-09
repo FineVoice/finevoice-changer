@@ -3,8 +3,10 @@ import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSyn
 import { basename, extname, join } from 'path'
 import { randomUUID } from 'crypto'
 import { clearAuth, getToken } from './auth'
+import { speakerModelPath } from './models'
+import type { Native } from './native'
 
-const ENDPOINT = import.meta.env.MAIN_VITE_SPEAKER_API_URL
+import { SPEAKER_API_URL as ENDPOINT } from './config'
 const MAX_BYTES = 5 * 1024 * 1024
 const SPK_BYTES = 1024
 const EXT = ['wav', 'mp3', 'm4a', 'flac', 'ogg', 'aac']
@@ -66,10 +68,7 @@ async function create(path: string): Promise<SpeakerResult> {
       return { needKey: true, error: '登录已过期，请重新登录' }
     }
     if (res.status === 413) return { error: '音频不能超过 5MB' }
-    if (res.status === 429) {
-      const wait = res.headers.get('retry-after')
-      return { error: `请求太频繁，请${wait ? ` ${wait} 秒后` : '稍后'}重试` }
-    }
+    if (res.status === 429) return { error: '请求太频繁，请稍后重试' }
     if (res.status === 400) return { error: detail || '音频不符合要求（需 3~30 秒清晰人声）' }
     return { error: detail || `服务暂不可用（${res.status}）` }
   }
@@ -87,7 +86,20 @@ async function create(path: string): Promise<SpeakerResult> {
   }
 }
 
-export function registerSpeaker(): void {
+export function registerSpeaker(native: Native): void {
+  ipcMain.handle('speaker:create-local', async (_e, data: Uint8Array): Promise<SpeakerResult> => {
+    const model = speakerModelPath()
+    if (!model) return { error: '请先在“模型”页下载说话人编码器' }
+    try {
+      const emb = await native.extractSpeaker(model, Buffer.from(data))
+      if (emb.length !== SPK_BYTES) return { error: '声音文件异常，请重试' }
+      const id = randomUUID()
+      writeFileSync(speakerPath(id), emb)
+      return { id }
+    } catch (e) {
+      return { error: e instanceof Error ? e.message : '本地提取失败' }
+    }
+  })
   ipcMain.handle('speaker:pick', async (e) => {
     const win = BrowserWindow.fromWebContents(e.sender)
     const opts = {
