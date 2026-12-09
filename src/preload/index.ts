@@ -7,8 +7,9 @@ const api = {
     ipcRenderer.invoke('audio:list-devices'),
   nativeVersion: (): Promise<string> => ipcRenderer.invoke('audio:native-version'),
   appVersion: (): Promise<string> => ipcRenderer.invoke('app:version'),
-  engineStart: (input: string, output: string, virtual: string): Promise<string> =>
-    ipcRenderer.invoke('engine:start', input, output, virtual),
+  windowDim: (on: boolean): Promise<void> => ipcRenderer.invoke('window:dim', on),
+  engineStart: (input: string, output: string, virtual: string, ai = ''): Promise<string> =>
+    ipcRenderer.invoke('engine:start', input, output, virtual, ai),
   engineStop: (): Promise<void> => ipcRenderer.invoke('engine:stop'),
   vcableInstall: (): Promise<string> => ipcRenderer.invoke('vcable:install'),
   shortcutsSet: (items: { accel: string; id: string }[]): Promise<string[]> =>
@@ -31,7 +32,14 @@ const api = {
     ipcRenderer.invoke('sfx:generate', prompt, duration),
   sfxList: (): Promise<unknown> => ipcRenderer.invoke('sfx:list'),
   sfxRead: (id: string): Promise<Uint8Array | null> => ipcRenderer.invoke('sfx:read', id),
-  sfxDelete: (id: string): Promise<void> => ipcRenderer.invoke('sfx:delete', id)
+  sfxDelete: (id: string): Promise<void> => ipcRenderer.invoke('sfx:delete', id),
+  speakerPick: (): Promise<{ path: string; name: string; size: number } | null> =>
+    ipcRenderer.invoke('speaker:pick'),
+  speakerCreate: (path: string): Promise<{ id?: string; error?: string; needKey?: boolean }> =>
+    ipcRenderer.invoke('speaker:create', path),
+  speakerRead: (path: string): Promise<Uint8Array | null> =>
+    ipcRenderer.invoke('speaker:read', path),
+  speakerDelete: (id: string): Promise<void> => ipcRenderer.invoke('speaker:delete', id)
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

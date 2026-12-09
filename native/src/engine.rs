@@ -1,5 +1,6 @@
 //! cpal capture -> DSP chain -> playback, running on a dedicated thread that owns the streams.
 
+use crate::ai::{self, MeanVc};
 use crate::dsp::{Chain, Params};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, Sample, SampleFormat, SizedSample};
@@ -54,6 +55,15 @@ struct Handle {
 }
 
 static ENGINE: Mutex<Option<Handle>> = Mutex::new(None);
+
+/// (model dir, speaker file) used by the next `start`; None = plain DSP voice changer.
+static AI_CONFIG: Mutex<Option<(String, String)>> = Mutex::new(None);
+
+pub fn set_ai(model_dir: &str, speaker_file: &str) {
+    if let Ok(mut g) = AI_CONFIG.lock() {
+        *g = if model_dir.is_empty() { None } else { Some((model_dir.to_string(), speaker_file.to_string())) };
+    }
+}
 
 pub fn stop() {
     let handle = ENGINE.lock().ok().and_then(|mut g| g.take());
@@ -139,8 +149,10 @@ fn pick_output(host: &cpal::Host, name: &str) -> Option<cpal::Device> {
 struct Streams {
     _input: cpal::Stream,
     _outputs: Vec<cpal::Stream>,
+    _ai: Option<AiWorker>,
 }
 
+/// Linear resampler writing into a ring buffer.
 struct Sink {
     step: f32,
     pos: f32,
@@ -148,18 +160,84 @@ struct Sink {
     prod: Prod,
 }
 
-fn open_output(dev: &cpal::Device, cons: Cons, virt: bool) -> Result<cpal::Stream, String> {
+impl Sink {
+    fn push(&mut self, cur: f32) {
+        while self.pos < 1.0 {
+            let _ = self.prod.try_push(self.prev + (cur - self.prev) * self.pos);
+            self.pos += self.step;
+        }
+        self.pos -= 1.0;
+        self.prev = cur;
+    }
+}
+
+struct AiWorker {
+    stop: Arc<AtomicBool>,
+    join: Option<JoinHandle<()>>,
+}
+
+impl Drop for AiWorker {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(j) = self.join.take() {
+            let _ = j.join();
+        }
+    }
+}
+
+/// Runs the model off the audio callbacks: 16 kHz mic samples in, converted audio resampled to every output.
+fn spawn_ai(mut model: MeanVc, mut cons: Cons, mut sinks: Vec<Sink>) -> AiWorker {
+    let stop = Arc::new(AtomicBool::new(false));
+    let flag = stop.clone();
+    let join = std::thread::spawn(move || {
+        let mut buf = [0.0f32; ai::FEED_LEN];
+        let mut out = Vec::new();
+        // Stay near real time: if the model fell behind, drop the backlog rather than build up delay.
+        let max_backlog = ai::SAMPLE_RATE as usize * 2 / 5;
+        while !flag.load(Ordering::Relaxed) {
+            let have = cons.occupied_len();
+            if have > max_backlog {
+                cons.skip(have - have % ai::FEED_LEN - ai::FEED_LEN * 2);
+            }
+            if cons.occupied_len() < ai::FEED_LEN {
+                std::thread::sleep(std::time::Duration::from_millis(2));
+                continue;
+            }
+            cons.pop_slice(&mut buf);
+            out.clear();
+            if let Err(e) = model.process(&buf, &mut out) {
+                eprintln!("{e}");
+                continue;
+            }
+            for &s in &out {
+                for k in sinks.iter_mut() {
+                    k.push(s);
+                }
+            }
+        }
+    });
+    AiWorker { stop, join: Some(join) }
+}
+
+/// `prebuffer` > 0 holds output back until that many samples are queued and keeps the queue near it.
+fn open_output(dev: &cpal::Device, cons: Cons, virt: bool, prebuffer: usize) -> Result<cpal::Stream, String> {
     let cfg = dev.default_output_config().map_err(|e| format!("输出设备配置失败：{e}"))?;
     let rate = cfg.sample_rate().0 as f32;
     match cfg.sample_format() {
-        SampleFormat::F32 => build_output::<f32>(dev, &cfg.into(), rate, cons, virt),
-        SampleFormat::I16 => build_output::<i16>(dev, &cfg.into(), rate, cons, virt),
-        SampleFormat::U16 => build_output::<u16>(dev, &cfg.into(), rate, cons, virt),
+        SampleFormat::F32 => build_output::<f32>(dev, &cfg.into(), rate, cons, virt, prebuffer),
+        SampleFormat::I16 => build_output::<i16>(dev, &cfg.into(), rate, cons, virt, prebuffer),
+        SampleFormat::U16 => build_output::<u16>(dev, &cfg.into(), rate, cons, virt, prebuffer),
         f => Err(format!("不支持的输出格式：{f:?}")),
     }
 }
 
 fn build(input: &str, output: &str, virtual_out: &str) -> Result<Streams, String> {
+    let ai_cfg = AI_CONFIG.lock().ok().and_then(|g| g.clone());
+    let model = match &ai_cfg {
+        Some((dir, spk)) => Some(MeanVc::new(dir, ai::read_speaker(spk)?)?),
+        None => None,
+    };
+    let delay_ms = model.as_ref().map(|m| m.delay_ms()).unwrap_or(0);
     let host = cpal::default_host();
     let in_dev = pick_input(&host, input).ok_or("没有可用的输入设备")?;
     let in_cfg = in_dev.default_input_config().map_err(|e| format!("输入设备配置失败：{e}"))?;
@@ -183,22 +261,35 @@ fn build(input: &str, output: &str, virtual_out: &str) -> Result<Streams, String
             .map_err(|e| format!("输出设备配置失败：{e}"))?
             .sample_rate()
             .0 as f32;
-        let (prod, cons) = HeapRb::<f32>::new(rate as usize / 2).split();
-        outputs.push(open_output(dev, cons, *virt)?);
-        sinks.push(Sink { step: in_rate / rate, pos: 0.0, prev: 0.0, prod });
+        let ai_rate = ai::SAMPLE_RATE as f32;
+        // With AI, the sinks are fed by the worker at the model rate; otherwise by the mic callback.
+        let src_rate = if model.is_some() { ai_rate } else { in_rate };
+        let cap = if model.is_some() { rate as usize } else { rate as usize / 2 };
+        let (prod, cons) = HeapRb::<f32>::new(cap).split();
+        outputs.push(open_output(dev, cons, *virt, (rate * delay_ms as f32 / 1000.0) as usize)?);
+        sinks.push(Sink { step: src_rate / rate, pos: 0.0, prev: 0.0, prod });
     }
 
+    let (input_sinks, ai_worker) = match model {
+        Some(model) => {
+            let (prod, cons) = HeapRb::<f32>::new(ai::SAMPLE_RATE as usize).split();
+            let mic = Sink { step: in_rate / ai::SAMPLE_RATE as f32, pos: 0.0, prev: 0.0, prod };
+            (vec![mic], Some(spawn_ai(model, cons, sinks)))
+        }
+        None => (sinks, None),
+    };
+
     let input_stream = match in_cfg.sample_format() {
-        SampleFormat::F32 => build_input::<f32>(&in_dev, &in_cfg.into(), sinks),
-        SampleFormat::I16 => build_input::<i16>(&in_dev, &in_cfg.into(), sinks),
-        SampleFormat::U16 => build_input::<u16>(&in_dev, &in_cfg.into(), sinks),
+        SampleFormat::F32 => build_input::<f32>(&in_dev, &in_cfg.into(), input_sinks),
+        SampleFormat::I16 => build_input::<i16>(&in_dev, &in_cfg.into(), input_sinks),
+        SampleFormat::U16 => build_input::<u16>(&in_dev, &in_cfg.into(), input_sinks),
         f => Err(format!("不支持的输入格式：{f:?}")),
     }?;
     input_stream.play().map_err(|e| format!("启动输入失败：{e}"))?;
     for o in &outputs {
         o.play().map_err(|e| format!("启动输出失败：{e}"))?;
     }
-    Ok(Streams { _input: input_stream, _outputs: outputs })
+    Ok(Streams { _input: input_stream, _outputs: outputs, _ai: ai_worker })
 }
 
 type Prod = ringbuf::HeapProd<f32>;
@@ -226,14 +317,8 @@ where
                 }
                 let cur = m / channels as f32;
                 peak = peak.max(cur.abs());
-                // Linear resample input rate -> each output rate.
                 for k in sinks.iter_mut() {
-                    while k.pos < 1.0 {
-                        let _ = k.prod.try_push(k.prev + (cur - k.prev) * k.pos);
-                        k.pos += k.step;
-                    }
-                    k.pos -= 1.0;
-                    k.prev = cur;
+                    k.push(cur);
                 }
             }
             let old = f32::from_bits(sh.level.load(Ordering::Relaxed));
@@ -253,6 +338,7 @@ fn build_output<T>(
     out_rate: f32,
     mut cons: Cons,
     virt: bool,
+    prebuffer: usize,
 ) -> Result<cpal::Stream, String>
 where
     T: SizedSample + FromSample<f32>,
@@ -263,11 +349,22 @@ where
     let mut scratch = vec![0.0f32; 16384];
     let mut mono = vec![0.0f32; 16384];
     let sh = shared().clone();
-    let high_water = (out_rate * 0.12) as usize;
-    let target = (out_rate * 0.03) as usize;
+    let (high_water, target) = if prebuffer > 0 {
+        (prebuffer * 2, prebuffer)
+    } else {
+        ((out_rate * 0.12) as usize, (out_rate * 0.03) as usize)
+    };
+    let mut primed = prebuffer == 0;
     dev.build_output_stream(
         cfg,
         move |data: &mut [T], _| {
+            if !primed {
+                if cons.occupied_len() < prebuffer {
+                    data.fill(T::from_sample(0.0));
+                    return;
+                }
+                primed = true;
+            }
             // Keep latency bounded if the two device clocks drift apart.
             if cons.occupied_len() > high_water {
                 let drop = cons.occupied_len() - target;

@@ -10,13 +10,16 @@ export interface Voice {
   id: string
   name: string
   emoji: string
+  avatar?: string
   hue: number
   category: string
   params: VoiceParams
   custom?: boolean
+  /** Speaker file name (without .spk) for AI voice conversion. */
+  ai?: string
 }
 
-export const CATEGORIES = ['全部', 'FPS', '角色', '搞怪', '深沉', '高音', '机械', '环境', '我的']
+export const CATEGORIES = ['全部', 'AI', 'FPS', '角色', '搞怪', '深沉', '高音', '机械', '环境', '我的']
 
 const p = (pitch = 0, formant = 0, reverb = 0, echo = 0, distortion = 0): VoiceParams => ({
   pitch,
@@ -27,6 +30,9 @@ const p = (pitch = 0, formant = 0, reverb = 0, echo = 0, distortion = 0): VoiceP
 })
 
 export const VOICES: Voice[] = [
+  { id: 'ai-man', name: 'AI 男声', emoji: '🧔', hue: 215, category: 'AI', params: p(), ai: 'man' },
+  { id: 'ai-egirl', name: 'AI 元气少女', emoji: '👧', hue: 320, category: 'AI', params: p(), ai: 'egirl' },
+  { id: 'ai-grandpa', name: 'AI 老爷爷', emoji: '👴', hue: 35, category: 'AI', params: p(), ai: 'grandpa' },
   { id: 'original', name: '原声', emoji: '🎤', hue: 185, category: 'FPS', params: p() },
   {
     id: 'tactical',

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import logo from './assets/logo.png'
 import { ApiKeyModal } from './ApiKey'
+import { CustomVoiceModal, Face } from './CustomVoice'
 import { LANGUAGES, defaultLang, setLang, t, type Lang } from './i18n'
 import { FileVoice } from './FileVoice'
 import { About, GameBackdrop } from './About'
@@ -124,6 +125,7 @@ function useVoiceEngine(
   volume: number,
   virt: string,
   virtVolume: number,
+  ai: string,
   devices: Device[],
   notify: (msg: string, ms?: number) => void
 ): number {
@@ -155,12 +157,13 @@ function useVoiceEngine(
     if (!active) return
     let stop = false
     let timer = 0
-    void window.api.engineStart(s.inputDevice, s.outputDevice, virt).then((err) => {
+    void window.api.engineStart(s.inputDevice, s.outputDevice, virt, ai).then((err) => {
       if (stop) return
-      if (err) return notify(t('变声引擎启动失败：{err}', { err }), 4000)
+      if (err) return notify(t('变声引擎启动失败：{err}', { err: t(err) }), 4000)
       running.current = true
       push()
       lastNotches.current = 0
+      if (ai) notify(t('AI 变声约有 0.4 秒延迟，建议戴耳机'), 3000)
       const outName =
         s.outputDevice || devicesRef.current.find((d) => !d.isInput && d.isDefault)?.name || ''
       if (outName && !HEADPHONE.test(outName) && SPEAKER.test(outName)) {
@@ -183,7 +186,7 @@ function useVoiceEngine(
     }
     // push is intentionally read once at start; later changes go through the effect above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, s.inputDevice, s.outputDevice, virt, notify])
+  }, [active, s.inputDevice, s.outputDevice, virt, ai, notify])
 
   return active ? level : 0
 }
@@ -233,6 +236,7 @@ function App(): React.JSX.Element {
   const [pop, setPop] = useState<'' | 'notice'>('')
   const [hasKey, setHasKey] = useState(false)
   const [keyOpen, setKeyOpen] = useState(false)
+  const [cvOpen, setCvOpen] = useState(false)
   const [devMenu, setDevMenu] = useState(false)
   const [playing, setPlaying] = useState('')
   const [sfx, setSfx] = useState<SfxItem[]>([])
@@ -278,6 +282,11 @@ function App(): React.JSX.Element {
 
   useEffect(() => setBarPeek(false), [view])
 
+  const modalOpen = cvOpen || keyOpen || sfxOpen
+  useEffect(() => {
+    void window.api.windowDim(modalOpen)
+  }, [modalOpen])
+
   useEffect(() => {
     if (!pop) return
     const close = (e: MouseEvent): void => {
@@ -310,6 +319,7 @@ function App(): React.JSX.Element {
     virt ? (s.hearMyself ? s.hearVolume : 0) : s.live ? s.outputVolume : s.hearVolume,
     virt,
     s.live ? s.outputVolume : 0,
+    voice.ai ?? '',
     devices,
     say
   )
@@ -751,11 +761,20 @@ function App(): React.JSX.Element {
                         </svg>
                       </span>
                       {slotOf(v.id) >= 0 && <kbd>{slotLabel(slotOf(v.id))}</kbd>}
-                      <span className="emoji">{v.emoji}</span>
+                      <span className="emoji">
+                        <Face v={v} />
+                      </span>
                       <span className="vname">{t(v.name)}</span>
                       <span className="vcat">{t(v.category)}</span>
                     </button>
                   ))}
+                  {(cat === 'AI' || cat === '全部') && (
+                    <button className="vcard add" onClick={() => setCvOpen(true)}>
+                      <span className="emoji">＋</span>
+                      <span className="vname">{t('创建我的声音')}</span>
+                      <span className="vcat">AI</span>
+                    </button>
+                  )}
                 </div>
               )}
             </>
@@ -781,7 +800,9 @@ function App(): React.JSX.Element {
                       >
                         {byId(s.pins[i] ?? '') ? (
                           <>
-                            <span className="emoji">{byId(s.pins[i])!.emoji}</span>
+                            <span className="emoji">
+                              <Face v={byId(s.pins[i])!} />
+                            </span>
                             <span>{t(byId(s.pins[i])!.name)}</span>
                           </>
                         ) : (
@@ -828,7 +849,9 @@ function App(): React.JSX.Element {
                                   setPickSlot(-1)
                                 }}
                               >
-                                <span className="emoji">{v.emoji}</span>
+                                <span className="emoji">
+                                  <Face v={v} />
+                                </span>
                                 <span className="vname">{t(v.name)}</span>
                                 <span className="vcat">{t(v.category)}</span>
                                 {at >= 0 && <kbd>{slotLabel(at)}</kbd>}
@@ -917,7 +940,7 @@ function App(): React.JSX.Element {
               </section>
             </div>
           ) : view === 'files' ? (
-            <FileVoice voices={voices} say={say} />
+            <FileVoice voices={voices.filter((v) => !v.ai)} say={say} />
           ) : view === 'sounds' ? (
             <>
               <div className="cats">
@@ -1149,7 +1172,9 @@ function App(): React.JSX.Element {
             {
               <>
                 <div className="insp-head">
-                  <div className="avatar">{voice.emoji}</div>
+                  <div className="avatar">
+                    <Face v={voice} />
+                  </div>
                   <div className="insp-title">
                     <div className="insp-name">{t(voice.name)}</div>
                     <div className="hint">
@@ -1213,6 +1238,7 @@ function App(): React.JSX.Element {
                       {voice.custom && (
                         <button
                           onClick={() => {
+                            if (voice.ai?.startsWith('custom:')) void window.api.speakerDelete(voice.ai.slice(7))
                             set({
                               customVoices: s.customVoices.filter((v) => v.id !== voice.id),
                               pins: s.pins.map((p) => (p === voice.id ? '' : p)),
@@ -1239,7 +1265,7 @@ function App(): React.JSX.Element {
           title={t('展开控制条')}
           onClick={() => setBarPeek(true)}
         >
-          {voice.emoji}
+          <Face v={voice} />
         </button>
       )}
       <footer
@@ -1271,7 +1297,9 @@ function App(): React.JSX.Element {
           onWheel={(e) => step(e.deltaY > 0 ? 1 : -1)}
           title={t('开/关变声（空格），滚轮切换声音')}
         >
-          <span className="bar-face">{voice.emoji}</span>
+          <span className="bar-face">
+            <Face v={voice} />
+          </span>
         </button>
         <button
           className={`bar-btn ${s.hearMyself ? 'on' : ''}`}
@@ -1389,6 +1417,29 @@ function App(): React.JSX.Element {
             </button>
           </div>
         </div>
+      )}
+      {cvOpen && (
+        <CustomVoiceModal
+          onClose={() => setCvOpen(false)}
+          onNeedKey={() => setKeyOpen(true)}
+          onCreated={(id, name, avatar) => {
+            const v: Voice = {
+              id: `ai-custom-${id}`,
+              name,
+              emoji: '🎙️',
+              avatar: avatar || undefined,
+              hue: 160,
+              category: 'AI',
+              params: { pitch: 0, formant: 0, reverb: 0, echo: 0, distortion: 0 },
+              custom: true,
+              ai: `custom:${id}`
+            }
+            set({ customVoices: [...s.customVoices, v], voiceId: v.id })
+            setCvOpen(false)
+            setCat('AI')
+            say(t('已创建：{name}', { name }))
+          }}
+        />
       )}
       {keyOpen && (
         <ApiKeyModal

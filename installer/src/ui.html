@@ -1,0 +1,183 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  :root { --h: 185; --acc: hsl(var(--h) 90% 58%); --acc2: hsl(calc(var(--h) + 40) 90% 62%); }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font: 14px/1.5 'Segoe UI', 'Microsoft YaHei UI', system-ui, sans-serif;
+    color: #e8f1f6; background: #0a0f18; border: 1px solid #1d2b3a;
+  }
+  .wrap { display: flex; height: 100%; }
+  .side {
+    width: 300px; position: relative; overflow: hidden; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: radial-gradient(120% 80% at 50% 0%, #0f4a60 0%, #0a1a2b 55%, #080d16 100%);
+  }
+  .glow {
+    position: absolute; width: 360px; height: 360px; border-radius: 50%; top: 40px; left: -30px;
+    background: radial-gradient(circle, hsl(var(--h) 90% 55% / .35), transparent 65%);
+    animation: breathe 5s ease-in-out infinite;
+  }
+  @keyframes breathe { 50% { transform: scale(1.15); opacity: .75; } }
+  .logo { width: 104px; height: 104px; position: relative; filter: drop-shadow(0 10px 28px hsl(var(--h) 90% 50% / .5)); }
+  .brand { position: relative; margin-top: 18px; font-size: 22px; font-weight: 700; letter-spacing: .3px; }
+  .brand em { display: block; font-style: normal; font-size: 13px; font-weight: 500; color: var(--acc); letter-spacing: 3px; margin-top: 2px; }
+  .ver { position: relative; margin-top: 10px; font-size: 12px; color: #7fa0b3; }
+  .bars { position: absolute; bottom: 0; left: 0; right: 0; height: 90px; display: flex; align-items: flex-end; justify-content: center; gap: 5px; padding-bottom: 0; opacity: .8; }
+  .bars i { width: 6px; border-radius: 3px 3px 0 0; background: linear-gradient(to top, hsl(var(--h) 90% 45% / .1), var(--acc)); animation: bar 1.4s ease-in-out infinite; }
+  @keyframes bar { 0%,100% { height: 10px; } 50% { height: var(--m); } }
+
+  .main { flex: 1; position: relative; padding: 0 44px; display: flex; flex-direction: column; justify-content: center; }
+  .top { position: absolute; top: 0; left: 0; right: 0; height: 40px; display: flex; justify-content: flex-end; }
+  .top button { width: 46px; height: 40px; background: none; border: 0; color: #8aa3b3; font-size: 15px; cursor: pointer; transition: .15s; }
+  .top button:hover { background: #ffffff14; color: #fff; }
+  .top button.x:hover { background: #e5484d; }
+  body.busy .top .x { opacity: .3; pointer-events: none; }
+  .page { display: none; animation: in .35s ease; }
+  .page.on { display: block; }
+  @keyframes in { from { opacity: 0; transform: translateY(10px); } }
+  h1 { font-size: 28px; font-weight: 700; line-height: 1.25; }
+  h1 span { background: linear-gradient(90deg, var(--acc), var(--acc2)); -webkit-background-clip: text; color: transparent; }
+  .sub { color: #8aa3b3; margin-top: 8px; }
+  ul.feat { list-style: none; margin: 22px 0 0; display: grid; gap: 10px; }
+  ul.feat li { display: flex; align-items: center; gap: 10px; color: #c4d6e0; }
+  ul.feat li::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 10px var(--acc); }
+  .field { margin-top: 26px; }
+  .field label { font-size: 12px; color: #7fa0b3; }
+  .path { display: flex; gap: 8px; margin-top: 6px; }
+  .path input {
+    flex: 1; min-width: 0; height: 38px; padding: 0 12px; border-radius: 9px; border: 1px solid #25384a;
+    background: #0e1826; color: #e8f1f6; font: inherit; font-size: 13px; user-select: text; outline: none;
+  }
+  .path input:focus { border-color: var(--acc); }
+  .path input.bad { border-color: #e5484d; }
+  .btn {
+    height: 38px; padding: 0 16px; border-radius: 9px; border: 1px solid #25384a; background: #12202f;
+    color: #cfe0ea; font: inherit; cursor: pointer; transition: .15s;
+  }
+  .btn:hover { background: #18293b; border-color: #35506a; }
+  .cta {
+    margin-top: 22px; height: 46px; width: 100%; border: 0; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 600;
+    color: #04222b; cursor: pointer; background: linear-gradient(90deg, var(--acc), var(--acc2));
+    box-shadow: 0 8px 24px hsl(var(--h) 90% 50% / .3); transition: .15s;
+  }
+  .cta:hover { transform: translateY(-1px); box-shadow: 0 12px 28px hsl(var(--h) 90% 50% / .42); }
+  .pct { font-size: 56px; font-weight: 700; line-height: 1; margin-top: 18px; font-variant-numeric: tabular-nums; }
+  .pct small { font-size: 22px; color: #7fa0b3; }
+  .track { height: 8px; border-radius: 4px; background: #14212f; margin-top: 22px; overflow: hidden; }
+  .fill { height: 100%; width: 0; border-radius: 4px; background: linear-gradient(90deg, var(--acc), var(--acc2)); transition: width .25s ease; position: relative; overflow: hidden; }
+  .fill::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #ffffff55, transparent); animation: shine 1.4s linear infinite; }
+  @keyframes shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+  .status { margin-top: 12px; color: #8aa3b3; font-size: 13px; }
+  .check { width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(135deg, var(--acc), var(--acc2)); display: grid; place-items: center; box-shadow: 0 10px 30px hsl(var(--h) 90% 50% / .4); }
+  .check svg { width: 32px; height: 32px; stroke: #04222b; fill: none; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+  .err { color: #ff8f93; font-size: 13px; margin-top: 12px; user-select: text; word-break: break-all; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="side">
+    <div class="glow"></div>
+    <img class="logo" src="data:image/png;base64,{{LOGO}}" />
+    <div class="brand">FINEVOICE<em>CHANGER</em></div>
+    <div class="ver" id="ver"></div>
+    <div class="bars" id="bars"></div>
+  </div>
+  <div class="main">
+    <div class="top" id="drag">
+      <button id="min" title="Minimize">&#8211;</button>
+      <button id="close" class="x" title="Close">&#10005;</button>
+    </div>
+
+    <div class="page on" id="p-welcome">
+      <h1 id="t-title"></h1>
+      <div class="sub" id="t-sub"></div>
+      <ul class="feat" id="feat"></ul>
+      <div class="field">
+        <label id="t-loc"></label>
+        <div class="path">
+          <input id="dir" spellcheck="false" />
+          <button class="btn" id="browse"></button>
+        </div>
+      </div>
+      <button class="cta" id="go"></button>
+    </div>
+
+    <div class="page" id="p-prog">
+      <h1 id="t-ing"></h1>
+      <div class="pct"><span id="pct">0</span><small>%</small></div>
+      <div class="track"><div class="fill" id="fill"></div></div>
+      <div class="status" id="status"></div>
+    </div>
+
+    <div class="page" id="p-done">
+      <div class="check"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></div>
+      <h1 style="margin-top:20px" id="t-done"></h1>
+      <div class="sub" id="t-done-sub"></div>
+      <button class="cta" id="launch"></button>
+    </div>
+
+    <div class="page" id="p-fail">
+      <h1 id="t-fail"></h1>
+      <div class="err" id="err"></div>
+      <button class="cta" id="retry"></button>
+    </div>
+  </div>
+</div>
+<script>
+const L = {
+  zh: {
+    title: '欢迎使用 <span>FineVoice</span>', sub: '实时变声，让每个应用都听到新的你。',
+    feat: ['数十种声音预设，一键切换', 'AI 音色，真实自然', '游戏、语音、直播通用'],
+    loc: '安装位置', browse: '浏览', go: '立即安装', ing: '正在安装', extract: '正在准备安装文件…', copying: '正在复制文件…',
+    done: '安装完成', doneSub: 'FineVoice Changer 已安装成功，现在就去选一个你喜欢的声音吧。', launch: '立即体验', fail: '安装失败', retry: '返回重试', bad: '请输入有效的安装路径'
+  },
+  en: {
+    title: 'Welcome to <span>FineVoice</span>', sub: 'Real-time voice changing for every app.',
+    feat: ['Dozens of voice presets, one click', 'Natural-sounding AI voices', 'Works with games, chat and streaming'],
+    loc: 'Install location', browse: 'Browse', go: 'Install now', ing: 'Installing', extract: 'Preparing files…', copying: 'Copying files…',
+    done: 'Installation complete', doneSub: 'FineVoice Changer is installed. Launch it and pick your first voice.', launch: 'Launch now', fail: 'Installation failed', retry: 'Back', bad: 'Please enter a valid path'
+  }
+};
+const T = (navigator.language || 'en').toLowerCase().startsWith('zh') ? L.zh : L.en;
+const $ = (id) => document.getElementById(id);
+const post = (o) => window.ipc.postMessage(JSON.stringify(o));
+const show = (id) => { document.querySelectorAll('.page').forEach((p) => p.classList.toggle('on', p.id === id)); };
+
+$('ver').textContent = 'v' + FV.version;
+$('t-title').innerHTML = T.title; $('t-sub').textContent = T.sub;
+$('feat').innerHTML = T.feat.map((f) => '<li>' + f + '</li>').join('');
+$('t-loc').textContent = T.loc; $('browse').textContent = T.browse; $('go').textContent = T.go;
+$('t-ing').textContent = T.ing; $('t-done').textContent = T.done; $('t-done-sub').textContent = T.doneSub;
+$('launch').textContent = T.launch; $('t-fail').textContent = T.fail; $('retry').textContent = T.retry;
+$('dir').value = FV.dir;
+$('bars').innerHTML = Array.from({ length: 34 }, (_, i) =>
+  `<i style="--m:${20 + Math.round(Math.abs(Math.sin(i * 0.55)) * 55)}px;animation-delay:${(i * 0.07).toFixed(2)}s"></i>`).join('');
+
+$('drag').addEventListener('mousedown', (e) => { if (e.target.id === 'drag' && e.button === 0) post({ cmd: 'drag' }); });
+$('min').onclick = () => post({ cmd: 'min' });
+$('close').onclick = () => post({ cmd: 'close' });
+$('browse').onclick = () => post({ cmd: 'browse', name: FV.name });
+$('go').onclick = () => { $('dir').classList.remove('bad'); post({ cmd: 'install', dir: $('dir').value }); };
+$('launch').onclick = () => post({ cmd: 'launch' });
+$('retry').onclick = () => { document.body.classList.remove('busy'); show('p-welcome'); };
+
+window.fv = {
+  setDir(d) { $('dir').value = d; },
+  badDir() { $('dir').classList.add('bad'); $('dir').title = T.bad; },
+  progress(r) {
+    if (!document.body.classList.contains('busy')) { document.body.classList.add('busy'); show('p-prog'); }
+    const p = Math.max(0, Math.min(100, Math.round(r * 100)));
+    $('pct').textContent = p; $('fill').style.width = p + '%';
+    $('status').textContent = r < 0.08 ? T.extract : T.copying;
+  },
+  done() { document.body.classList.remove('busy'); $('fill').style.width = '100%'; show('p-done'); },
+  fail(msg) { document.body.classList.remove('busy'); $('err').textContent = msg; show('p-fail'); }
+};
+window.addEventListener('contextmenu', (e) => e.preventDefault());
+</script>
+</body>
+</html>

@@ -1,7 +1,9 @@
 import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron'
 import { writeFile } from 'fs/promises'
+import { existsSync } from 'fs'
 import { loadNative, type VoiceSettings } from './native'
 import { registerApiKey } from './apikey'
+import { registerSpeaker, speakerPath } from './speaker'
 import { registerSfx } from './sfx'
 import { registerVcable } from './vcable'
 import { registerShortcuts } from './shortcuts'
@@ -67,15 +69,37 @@ app.whenReady().then(() => {
   ipcMain.on('ping', () => console.log('pong'))
 
   registerApiKey()
+  registerSpeaker()
   ipcMain.handle('app:version', () => app.getVersion())
+  ipcMain.handle('window:dim', (e, on: boolean) => {
+    if (process.platform !== 'win32') return
+    BrowserWindow.fromWebContents(e.sender)?.setTitleBarOverlay({
+      color: on ? '#030305' : '#08080e',
+      symbolColor: on ? '#5e5e66' : '#ecebff',
+      height: 47
+    })
+  })
   registerSfx()
   registerVcable()
   registerShortcuts()
   const native = loadNative()
   ipcMain.handle('audio:list-devices', () => native.listDevices())
   ipcMain.handle('audio:native-version', () => native.nativeVersion())
-  ipcMain.handle('engine:start', (_e, input: string, output: string, virtual: string) => {
+  ipcMain.handle('engine:start', (_e, input: string, output: string, virtual: string, ai = '') => {
     try {
+      if (ai) {
+        const dir = app.isPackaged
+          ? join(process.resourcesPath, 'ai')
+          : join(app.getAppPath(), 'research', 'meanvc', 'models')
+        const custom = ai.startsWith('custom:')
+        const spk = custom
+          ? speakerPath(ai.slice(7))
+          : join(dir, `${ai.replace(/[^\w-]/g, '')}.spk`)
+        if (!existsSync(join(dir, 'vc.onnx')) || !existsSync(spk)) return 'AI 模型文件缺失'
+        native.engineSetAi(dir, spk)
+      } else {
+        native.engineSetAi('', '')
+      }
       native.engineStart(input, output, virtual)
       return ''
     } catch (err) {

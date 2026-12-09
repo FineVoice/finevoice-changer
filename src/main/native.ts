@@ -26,6 +26,8 @@ export interface Native {
   listDevices(): AudioDevice[]
   engineStart(inputDevice: string, outputDevice: string, virtualDevice: string): void
   engineStop(): void
+  /** Applies to the next engineStart; empty modelDir disables AI conversion. */
+  engineSetAi(modelDir: string, speakerFile: string): void
   engineSet(s: VoiceSettings): void
   processBuffer(samples: Buffer, sampleRate: number, s: VoiceSettings): Buffer
   engineLevel(): number

@@ -1,3 +1,4 @@
+mod ai;
 mod dsp;
 mod engine;
 
@@ -62,6 +63,12 @@ pub fn engine_start(input_device: String, output_device: String, virtual_device:
 #[napi]
 pub fn engine_stop() {
     engine::stop();
+}
+
+/// Applies to the next `engine_start`. An empty `model_dir` turns AI voice conversion off.
+#[napi]
+pub fn engine_set_ai(model_dir: String, speaker_file: String) {
+    engine::set_ai(&model_dir, &speaker_file);
 }
 
 #[napi]

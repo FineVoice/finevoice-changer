@@ -9,3 +9,7 @@ out
 
 .env
 *.tsbuildinfo
+
+research/meanvc/models/
+research/meanvc/out/
+installer/target

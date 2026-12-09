@@ -19,7 +19,8 @@ declare global {
       listDevices: () => Promise<{ name: string; isInput: boolean; isDefault: boolean }[]>
       nativeVersion: () => Promise<string>
       appVersion: () => Promise<string>
-      engineStart: (input: string, output: string, virtual: string) => Promise<string>
+      windowDim: (on: boolean) => Promise<void>
+      engineStart: (input: string, output: string, virtual: string, ai?: string) => Promise<string>
       vcableInstall: () => Promise<string>
       shortcutsSet: (items: { accel: string; id: string }[]) => Promise<string[]>
       onShortcutSlot: (cb: (id: string) => void) => () => void
@@ -60,6 +61,10 @@ declare global {
       sfxList: () => Promise<SfxItem[]>
       sfxRead: (id: string) => Promise<Uint8Array | null>
       sfxDelete: (id: string) => Promise<void>
+      speakerPick: () => Promise<{ path: string; name: string; size: number } | null>
+      speakerCreate: (path: string) => Promise<{ id?: string; error?: string; needKey?: boolean }>
+      speakerRead: (path: string) => Promise<Uint8Array | null>
+      speakerDelete: (id: string) => Promise<void>
     }
   }
 }
