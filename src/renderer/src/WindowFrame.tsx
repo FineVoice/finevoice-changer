@@ -57,7 +57,11 @@ export function WindowFrame({ onMax }: { onMax: (maxed: boolean) => void }): Rea
         </button>
         <button title={maxed ? 'Restore' : 'Maximize'} onClick={toggle}>
           <svg viewBox="0 0 12 12">
-            {maxed ? <path d="M4 2.5h5.5V8M2.5 4H8v5.5H2.5z" /> : <rect x="2.5" y="2.5" width="7" height="7" />}
+            {maxed ? (
+              <path d="M4 2.5h5.5V8M2.5 4H8v5.5H2.5z" />
+            ) : (
+              <rect x="2.5" y="2.5" width="7" height="7" />
+            )}
           </svg>
         </button>
         <button className="close" title="Close" onClick={() => void window.api.windowClose()}>

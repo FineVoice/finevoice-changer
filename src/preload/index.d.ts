@@ -5,11 +5,28 @@ interface SfxItem {
   name: string
   prompt: string
   ext: string
+  category?: string
 }
 interface SfxResult {
   error: string
   item?: SfxItem
   needKey?: boolean
+}
+
+interface SiteNotice {
+  id: string
+  message: string
+  link_url: string
+  button_text: string
+}
+interface AppUpdate {
+  id: string
+  title: string
+  content: string
+  version: string
+  link_url: string
+  force_update: boolean
+  published_at: string
 }
 
 interface AuthUser {
@@ -34,16 +51,16 @@ declare global {
       listDevices: () => Promise<{ name: string; isInput: boolean; isDefault: boolean }[]>
       nativeVersion: () => Promise<string>
       appVersion: () => Promise<string>
+      clientNotice: (lang: string) => Promise<SiteNotice | null>
+      clientLatestUpdate: () => Promise<AppUpdate | null | undefined>
+      updaterDownload: (url: string) => Promise<boolean>
+      updaterInstall: () => Promise<void>
+      onUpdaterProgress: (cb: (percent: number) => void) => () => void
       windowMin: () => Promise<void>
       windowClose: () => Promise<void>
       windowToggleMax: () => Promise<boolean>
       windowBounds: () => Promise<{ x: number; y: number; width: number; height: number }>
-      windowSetBounds: (b: {
-        x: number
-        y: number
-        width: number
-        height: number
-      }) => Promise<void>
+      windowSetBounds: (b: { x: number; y: number; width: number; height: number }) => Promise<void>
       engineStart: (input: string, output: string, virtual: string, ai?: string) => Promise<string>
       vcableInstall: () => Promise<string>
       shortcutsSet: (items: { accel: string; id: string }[]) => Promise<string[]>
@@ -87,8 +104,15 @@ declare global {
         }
       ) => Promise<Uint8Array>
       fileSave: (name: string, data: Uint8Array) => Promise<string>
-      sfxGenerate: (prompt: string, duration: number) => Promise<SfxResult>
+      fileConvertAi: (samples: Uint8Array, ai: string) => Promise<Uint8Array | string>
+      sfxGenerate: (prompt: string, duration: number, category: string) => Promise<SfxResult>
       sfxList: () => Promise<SfxItem[]>
+      sfxImport: (
+        name: string,
+        ext: string,
+        data: Uint8Array,
+        category: string
+      ) => Promise<SfxResult>
       sfxRead: (id: string) => Promise<Uint8Array | null>
       sfxDelete: (id: string) => Promise<void>
       speakerPick: () => Promise<{ path: string; name: string; size: number } | null>

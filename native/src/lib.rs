@@ -32,6 +32,47 @@ pub fn extract_speaker(model_path: String, samples: Buffer) -> AsyncTask<Extract
     AsyncTask::new(ExtractTask { model: model_path, samples })
 }
 
+pub struct ConvertTask {
+    model_dir: String,
+    speaker_file: String,
+    samples: Vec<f32>,
+}
+
+impl Task for ConvertTask {
+    type Output = Vec<f32>;
+    type JsValue = Buffer;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        let run = || -> std::result::Result<Vec<f32>, String> {
+            let mut m = ai::MeanVc::new(&self.model_dir, ai::read_speaker(&self.speaker_file)?)?;
+            let mut out = Vec::new();
+            for c in self.samples.chunks(ai::FEED_LEN) {
+                let mut buf = c.to_vec();
+                buf.resize(ai::FEED_LEN, 0.0);
+                m.process(&buf, &mut out)?;
+            }
+            // Flush the model's lookahead with silence.
+            let tail = vec![0.0f32; ai::FEED_LEN];
+            for _ in 0..(ai::SAMPLE_RATE as usize * 2 / ai::FEED_LEN) {
+                m.process(&tail, &mut out)?;
+            }
+            Ok(out)
+        };
+        run().map_err(Error::from_reason)
+    }
+
+    fn resolve(&mut self, _env: Env, out: Self::Output) -> Result<Self::JsValue> {
+        Ok(out.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>().into())
+    }
+}
+
+/// Offline AI conversion: `samples` is little-endian f32 mono PCM at 16 kHz; resolves to the same format.
+#[napi]
+pub fn convert_ai(model_dir: String, speaker_file: String, samples: Buffer) -> AsyncTask<ConvertTask> {
+    let samples = samples.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+    AsyncTask::new(ConvertTask { model_dir, speaker_file, samples })
+}
+
 #[napi(object)]
 pub struct AudioDevice {
     pub name: String,

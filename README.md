@@ -4,6 +4,10 @@ A desktop [real-time voice changer](https://finevoice.ai/real-time-voice-changer
 
 ![FineVoice Changer](docs/app-home.png)
 
+## Download
+
+- Windows: [FineVoice-Changer-Setup-1.0.3.exe](https://github.com/FineVoice/finevoice-changer/releases/latest/download/FineVoice-Changer-Setup-1.0.3.exe) (signed installer, also on the [Releases](https://github.com/FineVoice/finevoice-changer/releases) page)
+
 ## Features
 
 - [Real-time voice changing](https://finevoice.ai/real-time-voice-changer) from your microphone with low latency (Rust DSP engine via N-API, `cpal` for audio I/O)

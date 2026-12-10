@@ -93,12 +93,18 @@ export function Models({ say }: { say: (msg: string) => void }): React.JSX.Eleme
       <section className="set-card">
         <h3>{t('MeanVC2 模型')}</h3>
         <p className="hint">
-          {t('说话人编码器用于把参考录音转换成声音文件（.spk）。模型保存在本机，下载后会自动校验。')}
+          {t(
+            '说话人编码器用于把参考录音转换成声音文件（.spk）。模型保存在本机，下载后会自动校验。'
+          )}
         </p>
         {items.map((i) => {
           const p = prog[i.id]
           const done = i.bytes
-          const pct = p ? Math.min(100, (p.received / p.total) * 100) : i.installed ? 100 : (done / i.size) * 100
+          const pct = p
+            ? Math.min(100, (p.received / p.total) * 100)
+            : i.installed
+              ? 100
+              : (done / i.size) * 100
           const [name, desc] = NAMES[i.id] ?? [i.file, '']
           return (
             <div key={i.id} className="model-row">
@@ -114,9 +120,7 @@ export function Models({ say }: { say: (msg: string) => void }): React.JSX.Eleme
                 )}
                 {i.downloading && p && (
                   <span className="hint">
-                    {p.verifying
-                      ? t('正在校验…')
-                      : `${mb(p.received)} / ${mb(p.total)}`}
+                    {p.verifying ? t('正在校验…') : `${mb(p.received)} / ${mb(p.total)}`}
                   </span>
                 )}
               </div>

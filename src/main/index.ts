@@ -6,6 +6,8 @@ import { registerSpeaker, speakerPath } from './speaker'
 import { registerModels } from './models'
 import { registerAuth } from './auth'
 import { registerSfx } from './sfx'
+import { registerClient } from './client'
+import { registerUpdater } from './updater'
 import { registerVcable } from './vcable'
 import { registerShortcuts } from './shortcuts'
 import { join } from 'path'
@@ -72,6 +74,8 @@ app.whenReady().then(() => {
 
   registerModels()
   registerAuth()
+  registerClient()
+  registerUpdater()
   ipcMain.handle('app:version', () => app.getVersion())
   ipcMain.handle('window:min', (e) => BrowserWindow.fromWebContents(e.sender)?.minimize())
   ipcMain.handle('window:close', (e) => BrowserWindow.fromWebContents(e.sender)?.close())
@@ -99,21 +103,24 @@ app.whenReady().then(() => {
   registerVcable()
   registerShortcuts()
   const native = loadNative()
+  const resolveAi = (ai: string): { dir: string; spk: string } | null => {
+    const dir = app.isPackaged
+      ? join(process.resourcesPath, 'ai')
+      : join(app.getAppPath(), 'research', 'meanvc', 'models')
+    const spk = ai.startsWith('custom:')
+      ? speakerPath(ai.slice(7))
+      : join(dir, `${ai.replace(/[^\w-]/g, '')}.spk`)
+    return existsSync(join(dir, 'vc.onnx')) && existsSync(spk) ? { dir, spk } : null
+  }
   registerSpeaker(native)
   ipcMain.handle('audio:list-devices', () => native.listDevices())
   ipcMain.handle('audio:native-version', () => native.nativeVersion())
   ipcMain.handle('engine:start', (_e, input: string, output: string, virtual: string, ai = '') => {
     try {
       if (ai) {
-        const dir = app.isPackaged
-          ? join(process.resourcesPath, 'ai')
-          : join(app.getAppPath(), 'research', 'meanvc', 'models')
-        const custom = ai.startsWith('custom:')
-        const spk = custom
-          ? speakerPath(ai.slice(7))
-          : join(dir, `${ai.replace(/[^\w-]/g, '')}.spk`)
-        if (!existsSync(join(dir, 'vc.onnx')) || !existsSync(spk)) return 'AI 模型文件缺失'
-        native.engineSetAi(dir, spk)
+        const r = resolveAi(ai)
+        if (!r) return 'AI 模型文件缺失'
+        native.engineSetAi(r.dir, r.spk)
       } else {
         native.engineSetAi('', '')
       }
@@ -129,11 +136,18 @@ app.whenReady().then(() => {
     level: native.engineLevel(),
     notches: native.engineNotches()
   }))
-  ipcMain.handle(
-    'file:process',
-    (_e, samples: Uint8Array, sampleRate: number, s: VoiceSettings) =>
-      native.processBuffer(Buffer.from(samples), sampleRate, s)
+  ipcMain.handle('file:process', (_e, samples: Uint8Array, sampleRate: number, s: VoiceSettings) =>
+    native.processBuffer(Buffer.from(samples), sampleRate, s)
   )
+  ipcMain.handle('file:convert-ai', async (_e, samples: Uint8Array, ai: string) => {
+    const r = resolveAi(ai)
+    if (!r) return 'AI 模型文件缺失'
+    try {
+      return await native.convertAi(r.dir, r.spk, Buffer.from(samples))
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err)
+    }
+  })
   ipcMain.handle('file:save', async (e, name: string, data: Uint8Array) => {
     const win = BrowserWindow.fromWebContents(e.sender)
     const opts = { defaultPath: name, filters: [{ name: 'WAV', extensions: ['wav'] }] }

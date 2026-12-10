@@ -8,7 +8,8 @@ interface Dev {
   isDefault: boolean
 }
 
-const HEADPHONE = /headphone|headset|earphone|earbud|airpods|buds|耳机|耳麦|bluetooth|蓝牙|hands-free/i
+const HEADPHONE =
+  /headphone|headset|earphone|earbud|airpods|buds|耳机|耳麦|bluetooth|蓝牙|hands-free/i
 const SKIP_KEY = 'fv-skip-guide'
 
 export const shouldShowGuide = (): boolean => localStorage.getItem(SKIP_KEY) !== '1'
@@ -93,10 +94,16 @@ async function playChime(output: string): Promise<void> {
   void ctx.close()
 }
 
-async function recordAndPlay(input: string, output: string, phase: (p: string) => void): Promise<void> {
+async function recordAndPlay(
+  input: string,
+  output: string,
+  phase: (p: string) => void
+): Promise<void> {
   let stream = await navigator.mediaDevices.getUserMedia({ audio: true })
   const list = await navigator.mediaDevices.enumerateDevices()
-  const id = input ? list.find((d) => d.kind === 'audioinput' && d.label.includes(input))?.deviceId : undefined
+  const id = input
+    ? list.find((d) => d.kind === 'audioinput' && d.label.includes(input))?.deviceId
+    : undefined
   if (id) {
     stream.getTracks().forEach((tr) => tr.stop())
     stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: id } } })
@@ -124,7 +131,17 @@ async function recordAndPlay(input: string, output: string, phase: (p: string) =
 }
 
 const Speaker = (): React.JSX.Element => (
-  <svg className="spk" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+  <svg
+    className="spk"
+    viewBox="0 0 24 24"
+    width="22"
+    height="22"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
     <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" fillOpacity="0.25" />
     <path className="w1" d="M15.2 9.3a3.8 3.8 0 0 1 0 5.4" />
     <path className="w2" d="M17.8 6.8a7.4 7.4 0 0 1 0 10.4" />
@@ -148,8 +165,27 @@ const Defs = ({ id }: { id: string }): React.JSX.Element => (
 function HeadphonesArt(): React.JSX.Element {
   const cup = (x: number, flip: boolean): React.JSX.Element => (
     <g transform={flip ? 'translate(240 0) scale(-1 1)' : undefined}>
-      <rect x={x} y="112" width="46" height="92" rx="22" fill="url(#hp-body)" stroke="url(#hp-glow)" strokeWidth="3" />
-      <rect x={x + 30} y="124" width="20" height="68" rx="10" fill="#0a1430" stroke="url(#hp-glow)" strokeWidth="2" opacity=".9" />
+      <rect
+        x={x}
+        y="112"
+        width="46"
+        height="92"
+        rx="22"
+        fill="url(#hp-body)"
+        stroke="url(#hp-glow)"
+        strokeWidth="3"
+      />
+      <rect
+        x={x + 30}
+        y="124"
+        width="20"
+        height="68"
+        rx="10"
+        fill="#0a1430"
+        stroke="url(#hp-glow)"
+        strokeWidth="2"
+        opacity=".9"
+      />
       <circle cx={x + 18} cy="158" r="10" fill="none" stroke="url(#hp-glow)" strokeWidth="2.5" />
       <circle cx={x + 18} cy="158" r="3.5" fill="url(#hp-glow)" />
       <path d="M18 132Q4 158 18 184" className="wave" stroke="url(#hp-glow)" strokeWidth="3.5" />
@@ -160,7 +196,12 @@ function HeadphonesArt(): React.JSX.Element {
     <svg className="main" viewBox="-20 10 280 210" fill="none" strokeLinecap="round">
       <Defs id="hp" />
       <path d="M44 136C44 62 80 30 120 30s76 32 76 106" stroke="url(#hp-glow)" strokeWidth="14" />
-      <path d="M60 134C60 72 88 46 120 46s60 26 60 88" stroke="#0b1733" strokeWidth="6" opacity=".55" />
+      <path
+        d="M60 134C60 72 88 46 120 46s60 26 60 88"
+        stroke="#0b1733"
+        strokeWidth="6"
+        opacity=".55"
+      />
       {cup(26, false)}
       {cup(26, true)}
       <path d="M52 124v-6M188 124v-6" stroke="#ffffff" strokeWidth="3" opacity=".35" />
@@ -173,8 +214,22 @@ function MicArt(): React.JSX.Element {
   return (
     <svg className="main" viewBox="0 20 240 190" fill="none" strokeLinecap="round">
       <Defs id="mc" />
-      <rect x="86" y="30" width="68" height="112" rx="34" fill="url(#mc-body)" stroke="url(#mc-glow)" strokeWidth="4" />
-      <path d="M100 62h40M100 82h40M100 102h40M104 122h32" stroke="url(#mc-glow)" strokeWidth="3" opacity=".55" />
+      <rect
+        x="86"
+        y="30"
+        width="68"
+        height="112"
+        rx="34"
+        fill="url(#mc-body)"
+        stroke="url(#mc-glow)"
+        strokeWidth="4"
+      />
+      <path
+        d="M100 62h40M100 82h40M100 102h40M104 122h32"
+        stroke="url(#mc-glow)"
+        strokeWidth="3"
+        opacity=".55"
+      />
       <path d="M58 112a62 62 0 0 0 124 0" stroke="url(#mc-glow)" strokeWidth="6" />
       <path d="M120 174v26M88 202h64" stroke="url(#mc-glow)" strokeWidth="6" />
     </svg>
@@ -220,8 +275,8 @@ export function Onboarding({
   const outName = outputDevice || outputs.find((d) => d.isDefault)?.name || ''
   const isPhones = HEADPHONE.test(outName)
 
-  const finish = (): void => {
-    if (never) localStorage.setItem(SKIP_KEY, '1')
+  const finish = (done = false): void => {
+    if (done || never) localStorage.setItem(SKIP_KEY, '1')
     onClose()
   }
 
@@ -244,10 +299,15 @@ export function Onboarding({
             <b
               key={i}
               className="guide-spark"
-              style={{ left: `${12 + ((i * 37) % 76)}%`, animationDelay: `${(i * 0.7) % 5}s`, animationDuration: `${5 + (i % 4)}s` }}
+              style={{
+                left: `${12 + ((i * 37) % 76)}%`,
+                animationDelay: `${(i * 0.7) % 5}s`,
+                animationDuration: `${5 + (i % 4)}s`
+              }}
             />
           ))}
-        </div>      </div>
+        </div>{' '}
+      </div>
 
       <div
         className="guide-main"
@@ -313,10 +373,16 @@ export function Onboarding({
               <button
                 className={test ? 'on' : ''}
                 disabled={!!test}
-                onClick={() => void runTest(() => recordAndPlay(inputDevice, outputDevice, setTest))}
+                onClick={() =>
+                  void runTest(() => recordAndPlay(inputDevice, outputDevice, setTest))
+                }
               >
                 <Speaker />
-                {test === 'rec' ? t('录音中…') : test === 'play' ? t('回放中…') : t('录音试听（3 秒）')}
+                {test === 'rec'
+                  ? t('录音中…')
+                  : test === 'play'
+                    ? t('回放中…')
+                    : t('录音试听（3 秒）')}
               </button>
               {testErr && <span className="err">{t('测试失败，请检查设备')}</span>}
             </div>
@@ -325,7 +391,7 @@ export function Onboarding({
 
         <div className="guide-actions">
           {step === 1 && <button onClick={() => setStep(0)}>{t('上一步')}</button>}
-          <button className="primary" onClick={() => (step === 0 ? setStep(1) : finish())}>
+          <button className="primary" onClick={() => (step === 0 ? setStep(1) : finish(true))}>
             {step === 0 ? t('下一步') : t('开始使用')}
           </button>
         </div>
@@ -333,7 +399,7 @@ export function Onboarding({
           <input type="checkbox" checked={never} onChange={(e) => setNever(e.target.checked)} />
           {t('启动时不再显示')}
         </label>
-        <button className="guide-skip" onClick={finish}>
+        <button className="guide-skip" onClick={() => finish()}>
           {t('跳过')}
         </button>
       </div>

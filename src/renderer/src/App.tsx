@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import logo from './assets/logo.png'
-import { CustomVoiceModal, Face } from './CustomVoice'
+import { Face } from './CustomVoice'
+import { CreateVoicePage, Slider } from './CreateVoice'
 import { LANGUAGES, defaultLang, setLang, t, type Lang } from './i18n'
 import { FileVoice } from './FileVoice'
 import { About, GameBackdrop } from './About'
 import { Models } from './Models'
 import { Onboarding, shouldShowGuide } from './Onboarding'
 import { WindowFrame } from './WindowFrame'
+import { newer, openLink, type AppUpdate, type SiteNotice } from './update'
+import { UpdateButton } from './UpdateButton'
 import {
   CATEGORIES,
   PADS,
@@ -19,7 +22,16 @@ import {
 
 type Latency = 'low' | 'balanced' | 'stable'
 type Device = { name: string; isInput: boolean; isDefault: boolean }
-type View = 'voices' | 'sounds' | 'files' | 'models' | 'shortcuts' | 'settings' | 'about'
+type View = 'voices' | 'create' | 'sounds' | 'files' | 'models' | 'shortcuts' | 'settings' | 'about'
+
+const SFX_EXAMPLES = [
+  '雷雨交加，远处有雷声',
+  '8-bit 游戏升级音效',
+  '科幻激光枪发射',
+  '电影感低音重击',
+  '观众欢呼鼓掌',
+  '玻璃杯打碎'
+]
 type SfxItem = Awaited<ReturnType<typeof window.api.sfxList>>[number]
 type AuthUser = NonNullable<Awaited<ReturnType<typeof window.api.authStatus>>>
 
@@ -43,7 +55,12 @@ const SLOT_KEYS: [string, string][] = [
 ]
 const SLOTS = SLOT_KEYS.length
 // 对应 Electron 加速器的键名
-const SLOT_ACCEL = [...Array.from({ length: 9 }, (_, i) => `num${i + 1}`), 'num0', 'numdec', 'Enter']
+const SLOT_ACCEL = [
+  ...Array.from({ length: 9 }, (_, i) => `num${i + 1}`),
+  'num0',
+  'numdec',
+  'Enter'
+]
 const slotLabel = (i: number): string => SLOT_KEYS[i]?.[1] ?? String(i + 1)
 
 const ICON = {
@@ -194,37 +211,6 @@ function useVoiceEngine(
   return active ? level : 0
 }
 
-function Slider(props: {
-  label: string
-  value: number
-  min?: number
-  max?: number
-  unit?: string
-  onChange: (v: number) => void
-}): React.JSX.Element {
-  const min = props.min ?? 0
-  const max = props.max ?? 100
-  return (
-    <label className="slider">
-      <span className="slider-head">
-        <span>{props.label}</span>
-        <b>
-          {props.value}
-          {props.unit ?? ''}
-        </b>
-      </span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        value={props.value}
-        style={{ ['--pct' as string]: `${((props.value - min) / (max - min)) * 100}%` }}
-        onChange={(e) => props.onChange(Number(e.target.value))}
-      />
-    </label>
-  )
-}
-
 function App(): React.JSX.Element {
   const [s, set] = useSettings()
   setLang(s.lang)
@@ -238,8 +224,9 @@ function App(): React.JSX.Element {
   const [toast, setToast] = useState('')
   const [guide, setGuide] = useState(shouldShowGuide)
   const [pop, setPop] = useState<'' | 'notice' | 'account'>('')
-  const [cvOpen, setCvOpen] = useState(false)
   const [loggingIn, setLoggingIn] = useState(false)
+  const [notice, setNotice] = useState<SiteNotice | null>(null)
+  const [forceUp, setForceUp] = useState<AppUpdate | null>(null)
   const [user, setUser] = useState<AuthUser | null>(null)
   const [devMenu, setDevMenu] = useState(false)
   const [playing, setPlaying] = useState('')
@@ -248,10 +235,18 @@ function App(): React.JSX.Element {
   const [sfxDur, setSfxDur] = useState(5)
   const [sfxBusy, setSfxBusy] = useState(false)
   const [sfxOpen, setSfxOpen] = useState(false)
+  const [sfxTab, setSfxTab] = useState<'ai' | 'upload'>('ai')
+  const [sfxCat, setSfxCat] = useState('我的')
+  const [upName, setUpName] = useState('')
+  const [upFile, setUpFile] = useState<{ ext: string; data: Uint8Array; name: string } | null>(null)
   const [binding, setBinding] = useState('')
   const [vcBusy, setVcBusy] = useState(false)
   const [barPeek, setBarPeek] = useState(false)
   const [pickSlot, setPickSlot] = useState(-1)
+  const [kbTab, setKbTab] = useState<'voices' | 'sounds' | 'global'>('voices')
+  const [kbQ, setKbQ] = useState('')
+  const [kbCat, setKbCat] = useState('全部')
+  const [kbOnly, setKbOnly] = useState(false)
   const [pickQ, setPickQ] = useState('')
   const sfxBuffers = useRef(new Map<string, AudioBuffer>())
   const toastTimer = useRef(0)
@@ -273,11 +268,26 @@ function App(): React.JSX.Element {
   const slotOf = (id: string): number => s.pins.indexOf(id)
 
   const shown = voices.filter(
-    (v) => (cat === '全部' || v.category === cat) && (!query || t(v.name).includes(query))
+    (v) =>
+      (cat === '全部' || v.category === cat || (cat === '我的' && v.custom)) &&
+      (!query || t(v.name).includes(query))
   )
 
   useEffect(() => {
     void window.api.authStatus().then(setUser)
+  }, [])
+
+  useEffect(() => {
+    const load = (): void => void window.api.clientNotice(s.lang).then(setNotice)
+    load()
+    const timer = window.setInterval(load, 60000)
+    return () => window.clearInterval(timer)
+  }, [s.lang])
+
+  useEffect(() => {
+    void Promise.all([window.api.clientLatestUpdate(), window.api.appVersion()]).then(([u, v]) => {
+      if (u?.force_update && newer(u.version, v)) setForceUp(u)
+    })
   }, [])
 
   const login = async (): Promise<void> => {
@@ -400,14 +410,30 @@ function App(): React.JSX.Element {
     if (s.outputDevice) {
       void navigator.mediaDevices.enumerateDevices().then((list) => {
         const out = list.find((d) => d.kind === 'audiooutput' && d.label.includes(s.outputDevice))
-        const c = ctx as AudioContext & { sinkId?: unknown; setSinkId?: (id: string) => Promise<void> }
+        const c = ctx as AudioContext & {
+          sinkId?: unknown
+          setSinkId?: (id: string) => Promise<void>
+        }
         if (out && c.sinkId !== out.deviceId) void c.setSinkId?.(out.deviceId)
       })
     }
     return ctx
   }
 
+  const activeSfx = useRef(new Map<string, AudioBufferSourceNode>())
+  const stopSfx = (id: string): void => {
+    const src = activeSfx.current.get(id)
+    activeSfx.current.delete(id)
+    try {
+      src?.stop()
+    } catch {
+      /* 已结束 */
+    }
+    setPlaying((p) => (p === id ? '' : p))
+  }
+
   const playSfx = async (item: SfxItem): Promise<void> => {
+    if (activeSfx.current.has(item.id)) return stopSfx(item.id)
     const ctx = getCtx()
     let buf = sfxBuffers.current.get(item.id)
     if (!buf) {
@@ -426,15 +452,19 @@ function App(): React.JSX.Element {
     src.buffer = buf
     src.connect(gain).connect(ctx.destination)
     src.start()
+    activeSfx.current.set(item.id, src)
     setPlaying(item.id)
-    src.onended = () => setPlaying((p) => (p === item.id ? '' : p))
+    src.onended = () => {
+      if (activeSfx.current.get(item.id) === src) activeSfx.current.delete(item.id)
+      setPlaying((p) => (p === item.id ? '' : p))
+    }
   }
 
   const generateSfx = async (): Promise<void> => {
     if (!user) return void login()
     if (!sfxPrompt.trim() || sfxBusy) return
     setSfxBusy(true)
-    const r = await window.api.sfxGenerate(sfxPrompt, sfxDur)
+    const r = await window.api.sfxGenerate(sfxPrompt, sfxDur, sfxCat)
     setSfxBusy(false)
     if (r.needKey) {
       setSfxOpen(false)
@@ -442,13 +472,44 @@ function App(): React.JSX.Element {
     }
     if (r.error || !r.item) return say(t(r.error || '生成失败'), 2600)
     setSfx((l) => [r.item!, ...l])
+    setSoundCat(r.item.category ?? sfxCat)
     setSfxOpen(false)
     setSfxPrompt('')
     say(t('音效已生成'))
     void playSfx(r.item)
   }
 
+  const pickSfxFile = async (file: File | undefined): Promise<void> => {
+    if (!file) return
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
+    if (!['mp3', 'wav', 'ogg'].includes(ext)) return say(t('仅支持 MP3 / WAV / OGG 文件'), 2600)
+    if (file.size > 5 * 1024 * 1024) return say(t('文件不能超过 5 MB'), 2600)
+    const data = new Uint8Array(await file.arrayBuffer())
+    try {
+      const buf = await getCtx().decodeAudioData(data.slice().buffer)
+      if (buf.duration > 15) return say(t('音频不能超过 15 秒'), 2600)
+    } catch {
+      return say(t('音效无法播放'), 2600)
+    }
+    const base = file.name.replace(/\.[^.]+$/, '')
+    setUpFile({ ext, data, name: file.name })
+    if (!upName.trim()) setUpName(base.slice(0, 12))
+  }
+
+  const importSfx = async (): Promise<void> => {
+    if (!upFile || sfxBusy) return
+    const r = await window.api.sfxImport(upName, upFile.ext, upFile.data, sfxCat)
+    if (r.error || !r.item) return say(t(r.error || '添加失败'), 2600)
+    setSfx((l) => [r.item!, ...l])
+    setSoundCat(r.item.category ?? sfxCat)
+    setSfxOpen(false)
+    setUpFile(null)
+    setUpName('')
+    say(t('音效已添加'))
+  }
+
   const removeSfx = (id: string): void => {
+    stopSfx(id)
     void window.api.sfxDelete(id)
     sfxBuffers.current.delete(id)
     setSfx((l) => l.filter((i) => i.id !== id))
@@ -456,14 +517,32 @@ function App(): React.JSX.Element {
 
   const playPad = (pad: Pad): void => {
     const ctx = getCtx()
-    const osc = ctx.createOscillator()
+    const now = ctx.currentTime
+    const dur = pad.dur ?? 0.4
     const gain = ctx.createGain()
-    osc.frequency.value = pad.freq
-    gain.gain.setValueAtTime((s.outputVolume / 100) * 0.3, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4)
-    osc.connect(gain).connect(ctx.destination)
-    osc.start()
-    osc.stop(ctx.currentTime + 0.4)
+    gain.gain.setValueAtTime((s.outputVolume / 100) * 0.3 * (pad.vol ?? 1), now)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur)
+    gain.connect(ctx.destination)
+    if (pad.noise) {
+      const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate)
+      const d = buf.getChannelData(0)
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+      const src = ctx.createBufferSource()
+      src.buffer = buf
+      const filt = ctx.createBiquadFilter()
+      filt.type = pad.noise === 'high' ? 'highpass' : 'lowpass'
+      filt.frequency.value = pad.freq
+      src.connect(filt).connect(gain)
+      src.start()
+    } else {
+      const osc = ctx.createOscillator()
+      osc.type = pad.wave ?? 'sine'
+      osc.frequency.setValueAtTime(pad.freq, now)
+      if (pad.f1) osc.frequency.exponentialRampToValueAtTime(pad.f1, now + dur)
+      osc.connect(gain)
+      osc.start()
+      osc.stop(now + dur)
+    }
     setPlaying(pad.id)
     window.setTimeout(() => setPlaying(''), 200)
   }
@@ -488,6 +567,18 @@ function App(): React.JSX.Element {
 
   const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {})
   const padKey = (id: string, def = ''): string => s.padKeys[id] ?? def
+  const keyCap = (id: string, def = ''): React.JSX.Element => {
+    const k = padKey(id, def)
+    return (
+      <kbd
+        className={`kb-cap ${binding === id ? 'binding' : ''} ${k ? '' : 'empty'}`}
+        title={t('点击设置快捷键')}
+        onClick={() => setBinding(binding === id ? '' : id)}
+      >
+        {binding === id ? t('按键…') : k.toUpperCase() || '＋'}
+      </kbd>
+    )
+  }
   const bindKey = (e: KeyboardEvent): void => {
     e.preventDefault()
     const id = binding
@@ -503,6 +594,7 @@ function App(): React.JSX.Element {
     const next = { ...s.padKeys }
     for (const p of PADS) if (padKey(p.id, p.key) === k) next[p.id] = ''
     for (const i of sfx) if (padKey(i.id) === k) next[i.id] = ''
+    for (const v of voices) if (padKey(`voice:${v.id}`) === k) next[`voice:${v.id}`] = ''
     next[id] = k
     set({ padKeys: next })
     say(t('快捷键已设为 {key}', { key: k.toUpperCase() }))
@@ -545,7 +637,9 @@ function App(): React.JSX.Element {
       const pad = PADS.find((p) => padKey(p.id, p.key) === k)
       if (pad) return playPad(pad)
       const mine = sfx.find((i) => padKey(i.id) === k)
-      if (mine) void playSfx(mine)
+      if (mine) return void playSfx(mine)
+      const hit = voices.find((v) => padKey(`voice:${v.id}`) === k)
+      if (hit) pick(hit)
     }
   })
   useEffect(() => {
@@ -565,7 +659,9 @@ function App(): React.JSX.Element {
     const pad = PADS.find((p) => `pad:${p.id}` === id)
     if (pad) return playPad(pad)
     const mine = sfx.find((i) => `sfx:${i.id}` === id)
-    if (mine) void playSfx(mine)
+    if (mine) return void playSfx(mine)
+    const hit = voices.find((v) => `voice:${v.id}` === id)
+    if (hit) pick(hit)
   }
   useEffect(() => window.api.onShortcutSlot((id) => slotHandler.current(id)), [])
   const globalItems = (): { accel: string; id: string }[] => {
@@ -575,7 +671,8 @@ function App(): React.JSX.Element {
     )
     const keyed = [
       ...PADS.map((p) => ({ id: `pad:${p.id}`, k: padKey(p.id, p.key) })),
-      ...sfx.map((i) => ({ id: `sfx:${i.id}`, k: padKey(i.id) }))
+      ...sfx.map((i) => ({ id: `sfx:${i.id}`, k: padKey(i.id) })),
+      ...voices.map((v) => ({ id: `voice:${v.id}`, k: padKey(`voice:${v.id}`) }))
     ]
     for (const { id, k } of keyed) {
       if (/^[a-z0-9]$/i.test(k)) items.push({ accel: `${s.globalMod}+${k.toUpperCase()}`, id })
@@ -644,12 +741,12 @@ function App(): React.JSX.Element {
               <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" />
               <path d="M10 21h4" />
             </svg>
-            <i className="dot" />
+            {notice && <i className="dot" />}
           </button>
           <button
             className="tool"
             title={t('加入 Discord 社区')}
-            onClick={() => window.open('https://discord.com')}
+            onClick={() => window.open('https://discord.gg/H2KSx2Q5Sz')}
           >
             <svg {...TOOL_ICON}>
               <path d="M8 8c2.6-1 5.4-1 8 0 1.8 2.6 2.6 5.2 2.4 8-1.2.9-2.4 1.4-3.6 1.8l-.8-1.4M8 8C6.2 10.6 5.4 13.2 5.6 16c1.2.9 2.4 1.4 3.6 1.8l.8-1.4" />
@@ -660,7 +757,7 @@ function App(): React.JSX.Element {
           <button
             className="tool"
             title={t('帮助')}
-            onClick={() => window.open('https://www.google.com')}
+            onClick={() => window.open('https://www.finevoice.ai')}
           >
             <svg {...TOOL_ICON}>
               <circle cx="12" cy="12" r="9" />
@@ -684,7 +781,12 @@ function App(): React.JSX.Element {
           {pop === 'notice' && (
             <div className="pop">
               <b>{t('通知')}</b>
-              <p>{t('欢迎使用 FineVoice Changer。暂无新消息。')}</p>
+              <p>{notice ? notice.message : t('欢迎使用 FineVoice Changer。暂无新消息。')}</p>
+              {notice?.link_url && (
+                <button className="pop-btn" onClick={() => openLink(notice.link_url)}>
+                  {notice.button_text || t('立即查看')}
+                </button>
+              )}
             </div>
           )}
           {pop === 'account' && user && (
@@ -707,6 +809,16 @@ function App(): React.JSX.Element {
             <svg {...ICON}>
               <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z" />
               <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+            </svg>
+          </button>
+          <button
+            className={view === 'create' ? 'active' : ''}
+            title={t('创建我的声音')}
+            onClick={() => setView('create')}
+          >
+            <svg {...ICON}>
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 8v8M8 12h8" />
             </svg>
           </button>
           <button
@@ -786,7 +898,12 @@ function App(): React.JSX.Element {
               </div>
               {shown.length === 0 ? (
                 <div className="empty">
-                  {t(cat === '我的' ? '调好参数后，点「另存为」保存你的声音' : '没有匹配的声音')}
+                  {t(cat === '我的' ? '还没有自己的声音' : '没有匹配的声音')}
+                  {cat === '我的' && (
+                    <button className="sfx-submit" onClick={() => setView('create')}>
+                      {t('创建我的声音')}
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="grid">
@@ -821,7 +938,21 @@ function App(): React.JSX.Element {
                           <circle cx="8" cy="17" r="2" />
                         </svg>
                       </span>
-                      {slotOf(v.id) >= 0 && <kbd>{slotLabel(slotOf(v.id))}</kbd>}
+                      <span className="vkeys">
+                        {slotOf(v.id) >= 0 && <kbd>{slotLabel(slotOf(v.id))}</kbd>}
+                        <kbd
+                          className={`key-edit ${binding === `voice:${v.id}` ? 'binding' : ''} ${padKey(`voice:${v.id}`) ? 'set' : ''}`}
+                          title={t('点击设置快捷键')}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setBinding(binding === `voice:${v.id}` ? '' : `voice:${v.id}`)
+                          }}
+                        >
+                          {binding === `voice:${v.id}`
+                            ? t('按键…')
+                            : padKey(`voice:${v.id}`).toUpperCase() || '＋'}
+                        </kbd>
+                      </span>
                       <span className="emoji">
                         <Face v={v} />
                       </span>
@@ -829,181 +960,321 @@ function App(): React.JSX.Element {
                       <span className="vcat">{t(v.category)}</span>
                     </button>
                   ))}
-                  {(cat === 'AI' || cat === '全部') && (
-                    <button className="vcard add" onClick={() => setCvOpen(true)}>
+                  {(cat === 'AI' || cat === '我的' || cat === '全部') && (
+                    <button className="vcard add" onClick={() => setView('create')}>
                       <span className="emoji">＋</span>
                       <span className="vname">{t('创建我的声音')}</span>
-                      <span className="vcat">AI</span>
                     </button>
                   )}
                 </div>
               )}
             </>
+          ) : view === 'create' ? (
+            <CreateVoicePage
+              onNeedKey={() => void login()}
+              onCreated={(v) => {
+                set({ customVoices: [...s.customVoices, v], voiceId: v.id })
+                setCat(v.ai ? 'AI' : '我的')
+                setView('voices')
+                say(t('已创建：{name}', { name: v.name }))
+              }}
+            />
           ) : view === 'about' ? (
             <About say={say} />
           ) : view === 'models' ? (
             <Models say={say} />
           ) : view === 'shortcuts' ? (
             <div className="settings">
-              <section className="set-card">
-                <h3>{t('声音预设（小键盘）')}</h3>
-                <p className="hint">
-                  {t('把常用的声音固定到小键盘的 0-9、Del、Enter 这 12 个按键上，在任何页面按对应按键即可切换，布局与实际小键盘一致。')}
-                </p>
-                <div className="numpad">
-                  {Array.from({ length: SLOTS }, (_, i) => (
-                    <div key={i} className="slot-row" style={{ gridArea: SLOT_KEYS[i][0] }}>
-                      <kbd>{slotLabel(i)}</kbd>
-                      <button
-                        className="slot-btn"
-                        onClick={() => {
-                          setPickQ('')
-                          setPickSlot(i)
-                        }}
-                      >
-                        {byId(s.pins[i] ?? '') ? (
-                          <>
-                            <span className="emoji">
-                              <Face v={byId(s.pins[i])!} />
-                            </span>
-                            <span>{t(byId(s.pins[i])!.name)}</span>
-                          </>
-                        ) : (
-                          <span className="slot-empty">{t('未设置')}</span>
-                        )}
-                      </button>
+              <div className="kb-tabs">
+                {(
+                  [
+                    ['voices', '声音'],
+                    ['sounds', '音效板'],
+                    ['global', '全局与说明']
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    className={kbTab === id ? 'on' : ''}
+                    onClick={() => {
+                      setKbTab(id)
+                      setKbQ('')
+                      setKbCat('全部')
+                      setBinding('')
+                    }}
+                  >
+                    {t(label)}
+                  </button>
+                ))}
+              </div>
+              {kbTab === 'voices' && (
+                <>
+                  <section className="set-card">
+                    <h3>{t('声音预设（小键盘）')}</h3>
+                    <p className="hint">
+                      {t(
+                        '把常用的声音固定到小键盘的 0-9、Del、Enter 这 12 个按键上，在任何页面按对应按键即可切换，布局与实际小键盘一致。'
+                      )}
+                    </p>
+                    <div className="numpad">
+                      {Array.from({ length: SLOTS }, (_, i) => (
+                        <div key={i} className="slot-row" style={{ gridArea: SLOT_KEYS[i][0] }}>
+                          <kbd>{slotLabel(i)}</kbd>
+                          <button
+                            className="slot-btn"
+                            onClick={() => {
+                              setPickQ('')
+                              setPickSlot(i)
+                            }}
+                          >
+                            {byId(s.pins[i] ?? '') ? (
+                              <>
+                                <span className="emoji">
+                                  <Face v={byId(s.pins[i])!} />
+                                </span>
+                                <span>{t(byId(s.pins[i])!.name)}</span>
+                              </>
+                            ) : (
+                              <span className="slot-empty">{t('未设置')}</span>
+                            )}
+                          </button>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-                {pickSlot >= 0 && (
-                  <div className="pick-mask" onClick={() => setPickSlot(-1)}>
-                    <div className="pick-box" onClick={(e) => e.stopPropagation()}>
-                      <h4>{t('选择小键盘 {slot} 的声音', { slot: slotLabel(pickSlot) })}</h4>
+                    {pickSlot >= 0 && (
+                      <div className="pick-mask" onClick={() => setPickSlot(-1)}>
+                        <div className="pick-box" onClick={(e) => e.stopPropagation()}>
+                          <h4>{t('选择小键盘 {slot} 的声音', { slot: slotLabel(pickSlot) })}</h4>
+                          <input
+                            autoFocus
+                            placeholder={t('搜索声音')}
+                            value={pickQ}
+                            onChange={(e) => setPickQ(e.target.value)}
+                          />
+                          <div className="pick-list">
+                            <button
+                              className="pick-item"
+                              onClick={() => {
+                                const pins = [...s.pins]
+                                pins[pickSlot] = ''
+                                set({ pins })
+                                setPickSlot(-1)
+                              }}
+                            >
+                              <span className="slot-empty">{t('清除此按键')}</span>
+                            </button>
+                            {voices
+                              .filter(
+                                (v) =>
+                                  !pickQ.trim() ||
+                                  (t(v.name) + t(v.category)).includes(pickQ.trim())
+                              )
+                              .map((v) => {
+                                const at = s.pins.indexOf(v.id)
+                                return (
+                                  <button
+                                    key={v.id}
+                                    className={'pick-item' + (at === pickSlot ? ' on' : '')}
+                                    onClick={() => {
+                                      const pins = s.pins.map((p) => (p === v.id ? '' : p))
+                                      pins[pickSlot] = v.id
+                                      set({ pins })
+                                      setPickSlot(-1)
+                                    }}
+                                  >
+                                    <span className="emoji">
+                                      <Face v={v} />
+                                    </span>
+                                    <span className="vname">{t(v.name)}</span>
+                                    <span className="vcat">{t(v.category)}</span>
+                                    {at >= 0 && <kbd>{slotLabel(at)}</kbd>}
+                                  </button>
+                                )
+                              })}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                  <section className="set-card">
+                    <h3>{t('声音快捷键')}</h3>
+                    <p className="hint">
+                      {t('点击按键后按下新按键进行修改，Backspace 清除，Esc 取消。')}
+                    </p>
+                    <input
+                      className="kb-search"
+                      placeholder={t('搜索声音')}
+                      value={kbQ}
+                      onChange={(e) => setKbQ(e.target.value)}
+                    />
+                    <div className="kb-grid">
+                      {voices
+                        .filter(
+                          (v) => !kbQ.trim() || (t(v.name) + t(v.category)).includes(kbQ.trim())
+                        )
+                        .map((v) => (
+                          <div key={v.id} className="kb-item">
+                            <span className="emoji">
+                              <Face v={v} />
+                            </span>
+                            <span className="kb-name">{t(v.name)}</span>
+                            {keyCap(`voice:${v.id}`)}
+                          </div>
+                        ))}
+                    </div>
+                  </section>
+                </>
+              )}
+              {kbTab === 'global' && (
+                <>
+                  <section className="set-card">
+                    <h3>{t('游戏中使用')}</h3>
+                    <p className="hint">
+                      {t(
+                        '开启后，窗口在后台或游戏全屏时也能切换声音。为避免和游戏按键冲突，需要同时按住修饰键，且只有已设置的按键会被占用，音效板和 AI 音效的字母键同样需要修饰键（如 {mod}+Q）。',
+                        { mod: s.globalMod }
+                      )}
+                    </p>
+                    <label className="check">
                       <input
-                        autoFocus
-                        placeholder={t('搜索声音')}
-                        value={pickQ}
-                        onChange={(e) => setPickQ(e.target.value)}
+                        type="checkbox"
+                        checked={s.globalKeys}
+                        onChange={(e) => set({ globalKeys: e.target.checked })}
                       />
-                      <div className="pick-list">
+                      <span>{t('启用全局快捷键')}</span>
+                    </label>
+                    {s.globalKeys && (
+                      <div className="slot-row" style={{ marginTop: 10 }}>
+                        <span>{t('修饰键')}</span>
+                        <select
+                          value={s.globalMod}
+                          onChange={(e) => set({ globalMod: e.target.value })}
+                        >
+                          {['Ctrl+Alt', 'Ctrl+Shift', 'Alt+Shift'].map((m) => (
+                            <option key={m}>{m}</option>
+                          ))}
+                        </select>
+                        <span className="hint">
+                          {t('例如 {mod}+小键盘 1', { mod: s.globalMod })}
+                        </span>
+                      </div>
+                    )}
+                  </section>
+                </>
+              )}
+              {kbTab === 'sounds' &&
+                (() => {
+                  const all = [
+                    ...PADS.map((p) => ({
+                      id: p.id,
+                      emoji: p.emoji,
+                      name: t(p.name),
+                      def: p.key,
+                      cat: p.category
+                    })),
+                    ...sfx.map((i) => ({
+                      id: i.id,
+                      emoji: '✨',
+                      name: i.name,
+                      def: '',
+                      cat: i.category ?? '我的'
+                    }))
+                  ]
+                  const list = all.filter(
+                    (p) =>
+                      (kbCat === '全部' || p.cat === kbCat) &&
+                      (!kbOnly || padKey(p.id, p.def)) &&
+                      (!kbQ.trim() || p.name.includes(kbQ.trim()))
+                  )
+                  return (
+                    <section className="set-card">
+                      <h3>{t('音效板快捷键')}</h3>
+                      <p className="hint">
+                        {t('点击按键后按下新按键进行修改，Backspace 清除，Esc 取消。')}
+                      </p>
+                      <div className="kb-tools">
+                        <input
+                          className="kb-search"
+                          placeholder={t('搜索音效')}
+                          value={kbQ}
+                          onChange={(e) => setKbQ(e.target.value)}
+                        />
+                        <label className="check">
+                          <input
+                            type="checkbox"
+                            checked={kbOnly}
+                            onChange={(e) => setKbOnly(e.target.checked)}
+                          />
+                          <span>{t('只看已设置')}</span>
+                        </label>
                         <button
-                          className="pick-item"
+                          className="kb-clear"
                           onClick={() => {
-                            const pins = [...s.pins]
-                            pins[pickSlot] = ''
-                            set({ pins })
-                            setPickSlot(-1)
+                            const next = { ...s.padKeys }
+                            for (const p of all) next[p.id] = ''
+                            set({ padKeys: next })
+                            say(t('快捷键已清除'))
                           }}
                         >
-                          <span className="slot-empty">{t('清除此按键')}</span>
+                          {t('清除全部')}
                         </button>
-                        {voices
-                          .filter((v) => !pickQ.trim() || (t(v.name) + t(v.category)).includes(pickQ.trim()))
-                          .map((v) => {
-                            const at = s.pins.indexOf(v.id)
-                            return (
-                              <button
-                                key={v.id}
-                                className={'pick-item' + (at === pickSlot ? ' on' : '')}
-                                onClick={() => {
-                                  const pins = s.pins.map((p) => (p === v.id ? '' : p))
-                                  pins[pickSlot] = v.id
-                                  set({ pins })
-                                  setPickSlot(-1)
-                                }}
-                              >
-                                <span className="emoji">
-                                  <Face v={v} />
-                                </span>
-                                <span className="vname">{t(v.name)}</span>
-                                <span className="vcat">{t(v.category)}</span>
-                                {at >= 0 && <kbd>{slotLabel(at)}</kbd>}
-                              </button>
-                            )
-                          })}
                       </div>
+                      <div className="kb-chips">
+                        {SOUND_CATEGORIES.map((c) => (
+                          <button
+                            key={c}
+                            className={kbCat === c ? 'on' : ''}
+                            onClick={() => setKbCat(c)}
+                          >
+                            {t(c)}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="kb-grid">
+                        {list.map((p) => (
+                          <div key={p.id} className="kb-item">
+                            <span className="emoji">{p.emoji}</span>
+                            <span className="kb-name">{p.name}</span>
+                            {keyCap(p.id, p.def)}
+                          </div>
+                        ))}
+                      </div>
+                      {list.length === 0 && <p className="hint">{t('没有匹配的音效')}</p>}
+                    </section>
+                  )
+                })()}
+              {kbTab === 'global' && (
+                <section className="set-card">
+                  <h3>{t('快捷键说明')}</h3>
+                  <div className="keys">
+                    <div>
+                      <kbd>Space</kbd> {t('开/关变声')}
+                    </div>
+                    <div>
+                      <kbd>{t('小键盘')}</kbd> {t('切换已固定（📌）的声音')}
+                    </div>
+                    <div>
+                      <kbd>←</kbd> <kbd>→</kbd> {t('上/下一个声音')}
+                    </div>
+                    <div>
+                      <kbd>M</kbd> {t('静音')} <kbd>H</kbd> {t('听自己')}
+                    </div>
+                    <div>
+                      <kbd>T</kbd> {t('显示/隐藏调音面板')} <kbd>Tab</kbd> {t('声音/音效板')}
+                    </div>
+                    <div>
+                      <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>A</kbd> <kbd>S</kbd>{' '}
+                      <kbd>D</kbd> <kbd>F</kbd> {t('音效')}
+                    </div>
+                    <div>
+                      <kbd>Ctrl+F</kbd> {t('搜索')}
                     </div>
                   </div>
-                )}
-              </section>
-              <section className="set-card">
-                <h3>{t('游戏中使用')}</h3>
-                <p className="hint">
-                  {t('开启后，窗口在后台或游戏全屏时也能切换声音。为避免和游戏按键冲突，需要同时按住修饰键，且只有已设置的按键会被占用，音效板和 AI 音效的字母键同样需要修饰键（如 {mod}+Q）。', { mod: s.globalMod })}
-                </p>
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={s.globalKeys}
-                    onChange={(e) => set({ globalKeys: e.target.checked })}
-                  />
-                  <span>{t('启用全局快捷键')}</span>
-                </label>
-                {s.globalKeys && (
-                  <div className="slot-row" style={{ marginTop: 10 }}>
-                    <span>{t('修饰键')}</span>
-                    <select value={s.globalMod} onChange={(e) => set({ globalMod: e.target.value })}>
-                      {['Ctrl+Alt', 'Ctrl+Shift', 'Alt+Shift'].map((m) => (
-                        <option key={m}>{m}</option>
-                      ))}
-                    </select>
-                    <span className="hint">{t('例如 {mod}+小键盘 1', { mod: s.globalMod })}</span>
-                  </div>
-                )}
-              </section>
-              <section className="set-card">
-                <h3>{t('音效板快捷键')}</h3>
-                <p className="hint">{t('点击按键后按下新按键进行修改，Backspace 清除，Esc 取消。')}</p>
-                <div className="slot-list">
-                  {[
-                    ...PADS.map((p) => ({ id: p.id, emoji: p.emoji, name: p.name, def: p.key })),
-                    ...sfx.map((i) => ({ id: i.id, emoji: '✨', name: i.name, def: '' }))
-                  ].map((p) => (
-                    <div key={p.id} className="slot-row">
-                      <kbd
-                        className={`key-edit ${binding === p.id ? 'binding' : ''}`}
-                        title={t('点击设置快捷键')}
-                        onClick={() => setBinding(binding === p.id ? '' : p.id)}
-                      >
-                        {binding === p.id ? t('按键…') : padKey(p.id, p.def).toUpperCase() || '＋'}
-                      </kbd>
-                      <span>
-                        {p.emoji} {t(p.name)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </section>
-              <section className="set-card">
-                <h3>{t('快捷键说明')}</h3>
-                <div className="keys">
-                  <div>
-                    <kbd>Space</kbd> {t('开/关变声')}
-                  </div>
-                  <div>
-                    <kbd>{t('小键盘')}</kbd> {t('切换已固定（📌）的声音')}
-                  </div>
-                  <div>
-                    <kbd>←</kbd> <kbd>→</kbd> {t('上/下一个声音')}
-                  </div>
-                  <div>
-                    <kbd>M</kbd> {t('静音')} <kbd>H</kbd> {t('听自己')}
-                  </div>
-                  <div>
-                    <kbd>T</kbd> {t('显示/隐藏调音面板')} <kbd>Tab</kbd> {t('声音/音效板')}
-                  </div>
-                  <div>
-                    <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>A</kbd> <kbd>S</kbd>{' '}
-                    <kbd>D</kbd> <kbd>F</kbd> {t('音效')}
-                  </div>
-                  <div>
-                    <kbd>Ctrl+F</kbd> {t('搜索')}
-                  </div>
-                </div>
-              </section>
+                </section>
+              )}
             </div>
           ) : view === 'files' ? (
-            <FileVoice voices={voices.filter((v) => !v.ai)} say={say} />
+            <FileVoice voices={voices} say={say} />
           ) : view === 'sounds' ? (
             <>
               <div className="cats">
@@ -1018,14 +1289,34 @@ function App(): React.JSX.Element {
                 ))}
                 <button
                   className="sfx-open"
-                  onClick={() => (user ? setSfxOpen(true) : void login())}
+                  onClick={() => {
+                    setSfxCat(soundCat === '全部' ? '我的' : soundCat)
+                    setSfxOpen(true)
+                  }}
                 >
-                  {sfxBusy ? t('生成中…') : t('✨ AI 生成音效')}
+                  {sfxBusy ? t('生成中…') : t('＋ 添加音效')}
                 </button>
               </div>
+              {soundCat === '我的' && sfx.every((i) => (i.category ?? '我的') !== '我的') && (
+                <div className="empty">
+                  <span className="empty-icon">🎵</span>
+                  <div className="empty-title">{t('还没有自己的音效')}</div>
+                  <div className="empty-sub">{t('用 AI 生成，或上传一段 15 秒内的音频')}</div>
+                  <button
+                    className="sfx-submit"
+                    onClick={() => {
+                      setSfxCat('我的')
+                      setSfxOpen(true)
+                    }}
+                  >
+                    {t('＋ 添加音效')}
+                  </button>
+                </div>
+              )}
               <div className="grid">
-                {(soundCat === '全部' || soundCat === '我的') &&
-                  sfx.map((i) => (
+                {sfx
+                  .filter((i) => soundCat === '全部' || (i.category ?? '我的') === soundCat)
+                  .map((i) => (
                     <button
                       key={i.id}
                       className={`vcard pad ${playing === i.id ? 'hit' : ''}`}
@@ -1119,7 +1410,9 @@ function App(): React.JSX.Element {
                     ))}
                   </select>
                 </label>
-                <p className="hint">{t('在游戏或 Discord 里，把麦克风选为 FineVoice 虚拟麦克风。')}</p>
+                <p className="hint">
+                  {t('在游戏或 Discord 里，把麦克风选为 FineVoice 虚拟麦克风。')}
+                </p>
               </section>
               <section className="set-card">
                 <h3>{t('虚拟麦克风')}</h3>
@@ -1128,17 +1421,22 @@ function App(): React.JSX.Element {
                 </p>
                 <ol className="vm-steps">
                   <li>
-                    {t('点“下载并安装 VB-Cable”（免费，来自 VB-Audio 官网），在弹出的安装程序里选 Install Driver，完成后重启电脑，再点“重新检测”。')}
+                    {t(
+                      '点“下载并安装 VB-Cable”（免费，来自 VB-Audio 官网），在弹出的安装程序里选 Install Driver，完成后重启电脑，再点“重新检测”。'
+                    )}
                   </li>
                   <li>{t('开启下方“推送到虚拟麦克风”。')}</li>
                   <li>
-                    {t('在 Discord、游戏、会议软件里把麦克风选为')} <b>CABLE Output (VB-Audio Virtual Cable)</b>
+                    {t('在 Discord、游戏、会议软件里把麦克风选为')}{' '}
+                    <b>CABLE Output (VB-Audio Virtual Cable)</b>
                   </li>
                   <li>{t('“输出”选你的耳机；想听自己时打开“听自己”。')}</li>
                 </ol>
                 <div className="vm-status">
                   <span className={`vm-dot ${cable ? 'ok' : ''}`} />
-                  <span>{cable ? t('已检测到：{name}', { name: cable }) : t('未检测到 VB-Cable')}</span>
+                  <span>
+                    {cable ? t('已检测到：{name}', { name: cable }) : t('未检测到 VB-Cable')}
+                  </span>
                   <button
                     className="vm-link"
                     onClick={() => void window.api.listDevices().then(setDevices)}
@@ -1305,7 +1603,8 @@ function App(): React.JSX.Element {
                       {voice.custom && (
                         <button
                           onClick={() => {
-                            if (voice.ai?.startsWith('custom:')) void window.api.speakerDelete(voice.ai.slice(7))
+                            if (voice.ai?.startsWith('custom:'))
+                              void window.api.speakerDelete(voice.ai.slice(7))
                             set({
                               customVoices: s.customVoices.filter((v) => v.id !== voice.id),
                               pins: s.pins.map((p) => (p === voice.id ? '' : p)),
@@ -1469,62 +1768,95 @@ function App(): React.JSX.Element {
             <button className="sfx-close" title={t('关闭')} onClick={() => setSfxOpen(false)}>
               ×
             </button>
-            <h2>{t('AI 生成音效')}</h2>
-            <p className="sfx-hint">{t('用一句话描述你想要的声音，生成后会保存在“我的”。')}</p>
-            <textarea
-              autoFocus
-              rows={4}
-              value={sfxPrompt}
-              maxLength={200}
-              disabled={sfxBusy}
-              placeholder={t('例如：雷雨交加，远处有雷声')}
-              onChange={(e) => setSfxPrompt(e.target.value)}
-            />
-            <label className="sfx-dur">
-              <span>{t('时长')}</span>
-              <input
-                type="range"
-                min={1}
-                max={30}
-                value={sfxDur}
-                disabled={sfxBusy}
-                style={{ '--pct': `${((sfxDur - 1) / 29) * 100}%` } as React.CSSProperties}
-                onChange={(e) => setSfxDur(Number(e.target.value))}
-              />
-              <b>{t('{n} 秒', { n: sfxDur })}</b>
-            </label>
-            <button
-              className="sfx-submit"
-              disabled={sfxBusy || !sfxPrompt.trim()}
-              onClick={() => void generateSfx()}
-            >
-              {sfxBusy ? t('生成中，请稍候…') : t('开始生成')}
-            </button>
+            <h2>{t('添加音效')}</h2>
+            <div className="sfx-tabs">
+              <button className={sfxTab === 'ai' ? 'on' : ''} onClick={() => setSfxTab('ai')}>
+                {t('✨ AI 生成')}
+              </button>
+              <button
+                className={sfxTab === 'upload' ? 'on' : ''}
+                onClick={() => setSfxTab('upload')}
+              >
+                {t('上传音频')}
+              </button>
+            </div>
+            <div className="cv-label">{t('添加到分类')}</div>
+            <div className="sfx-cats">
+              {SOUND_CATEGORIES.filter((c) => c !== '全部').map((c) => (
+                <button key={c} className={sfxCat === c ? 'on' : ''} onClick={() => setSfxCat(c)}>
+                  {t(c)}
+                </button>
+              ))}
+            </div>
+            {sfxTab === 'upload' ? (
+              <>
+                <p className="sfx-hint">{t('上传 MP3 / WAV / OGG，最大 5 MB、15 秒。')}</p>
+                <input
+                  className="cv-name"
+                  value={upName}
+                  maxLength={12}
+                  placeholder={t('音效名称')}
+                  onChange={(e) => setUpName(e.target.value)}
+                />
+                <label className="cv-drop">
+                  <b>{upFile ? upFile.name : t('选择 MP3 / WAV / OGG 文件')}</b>
+                  <input
+                    type="file"
+                    accept=".mp3,.wav,.ogg,audio/*"
+                    hidden
+                    onChange={(e) => {
+                      void pickSfxFile(e.target.files?.[0])
+                      e.target.value = ''
+                    }}
+                  />
+                </label>
+                <button className="sfx-submit" disabled={!upFile} onClick={() => void importSfx()}>
+                  {t('添加到音效板')}
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="sfx-hint">{t('用一句话描述你想要的声音。')}</p>
+                <textarea
+                  autoFocus
+                  rows={4}
+                  value={sfxPrompt}
+                  maxLength={200}
+                  disabled={sfxBusy}
+                  placeholder={t('例如：雷雨交加，远处有雷声')}
+                  onChange={(e) => setSfxPrompt(e.target.value)}
+                />
+                <div className="sfx-examples">
+                  {SFX_EXAMPLES.map((ex) => (
+                    <button key={ex} disabled={sfxBusy} onClick={() => setSfxPrompt(t(ex))}>
+                      {t(ex)}
+                    </button>
+                  ))}
+                </div>
+                <label className="sfx-dur">
+                  <span>{t('时长')}</span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={30}
+                    value={sfxDur}
+                    disabled={sfxBusy}
+                    style={{ '--pct': `${((sfxDur - 1) / 29) * 100}%` } as React.CSSProperties}
+                    onChange={(e) => setSfxDur(Number(e.target.value))}
+                  />
+                  <b>{t('{n} 秒', { n: sfxDur })}</b>
+                </label>
+                <button
+                  className="sfx-submit"
+                  disabled={sfxBusy || !sfxPrompt.trim()}
+                  onClick={() => void generateSfx()}
+                >
+                  {sfxBusy ? t('生成中，请稍候…') : t('开始生成')}
+                </button>
+              </>
+            )}
           </div>
         </div>
-      )}
-      {cvOpen && (
-        <CustomVoiceModal
-          onClose={() => setCvOpen(false)}
-          onNeedKey={() => void login()}
-          onCreated={(id, name, avatar) => {
-            const v: Voice = {
-              id: `ai-custom-${id}`,
-              name,
-              emoji: '🎙️',
-              avatar: avatar || undefined,
-              hue: 160,
-              category: 'AI',
-              params: { pitch: 0, formant: 0, reverb: 0, echo: 0, distortion: 0 },
-              custom: true,
-              ai: `custom:${id}`
-            }
-            set({ customVoices: [...s.customVoices, v], voiceId: v.id })
-            setCvOpen(false)
-            setCat('AI')
-            say(t('已创建：{name}', { name }))
-          }}
-        />
       )}
 
       {!isMac && <WindowFrame onMax={setMaxed} />}
@@ -1541,10 +1873,20 @@ function App(): React.JSX.Element {
         />
       )}
 
+      {forceUp && (
+        <div className="force-up">
+          <div className="force-card">
+            <b>{forceUp.title || t('发现新版本')}</b>
+            <small>v{forceUp.version}</small>
+            <p>{forceUp.content}</p>
+            <UpdateButton className="pop-btn" link={forceUp.link_url} say={say} />
+          </div>
+        </div>
+      )}
+
       {toast && <div className="toast">{toast}</div>}
     </div>
   )
 }
 
 export default App
-

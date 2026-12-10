@@ -1,3 +1,5 @@
+import { EXTRA_PADS } from './extraPads'
+
 export interface VoiceParams {
   pitch: number // semitones, -12..12
   formant: number // -100..100
@@ -23,7 +25,18 @@ export interface Voice {
   ai?: string
 }
 
-export const CATEGORIES = ['全部', 'AI', 'FPS', '角色', '搞怪', '深沉', '高音', '机械', '环境', '我的']
+export const CATEGORIES = [
+  '全部',
+  'AI',
+  'FPS',
+  '角色',
+  '搞怪',
+  '深沉',
+  '高音',
+  '机械',
+  '环境',
+  '我的'
+]
 
 const p = (
   pitch = 0,
@@ -43,8 +56,24 @@ const p = (
 
 export const VOICES: Voice[] = [
   { id: 'ai-man', name: 'AI 男声', emoji: '🧔', hue: 215, category: 'AI', params: p(), ai: 'man' },
-  { id: 'ai-egirl', name: 'AI 元气少女', emoji: '👧', hue: 320, category: 'AI', params: p(), ai: 'egirl' },
-  { id: 'ai-grandpa', name: 'AI 老爷爷', emoji: '👴', hue: 35, category: 'AI', params: p(), ai: 'grandpa' },
+  {
+    id: 'ai-egirl',
+    name: 'AI 元气少女',
+    emoji: '👧',
+    hue: 320,
+    category: 'AI',
+    params: p(),
+    ai: 'egirl'
+  },
+  {
+    id: 'ai-grandpa',
+    name: 'AI 老爷爷',
+    emoji: '👴',
+    hue: 35,
+    category: 'AI',
+    params: p(),
+    ai: 'grandpa'
+  },
   { id: 'original', name: '原声', emoji: '🎤', hue: 185, category: 'FPS', params: p() },
   {
     id: 'tactical',
@@ -191,11 +220,28 @@ export interface Pad {
   key: string
   freq: number
   category: string
+  // 合成参数：波形、结束频率（滑音）、时长（秒）、音量倍数；noise 时 freq 为滤波截止频率
+  wave?: 'sine' | 'square' | 'sawtooth' | 'triangle'
+  f1?: number
+  dur?: number
+  vol?: number
+  noise?: 'low' | 'high'
 }
 
-export const SOUND_CATEGORIES = ['全部', '热门', '搞怪', '游戏', '动物', '环境', '我的']
+export const SOUND_CATEGORIES = [
+  '全部',
+  '梗音效',
+  '热门',
+  '搞怪',
+  '游戏',
+  '动物',
+  '环境',
+  '鼓组',
+  '科幻 / UI',
+  '我的'
+]
 
-export const PADS: Pad[] = [
+const BASE_PADS: Pad[] = [
   { id: 'clap', name: '掌声', emoji: '👏', key: 'q', freq: 220, category: '热门' },
   { id: 'laugh', name: '笑声', emoji: '😂', key: 'w', freq: 330, category: '搞怪' },
   { id: 'drum', name: '鼓点', emoji: '🥁', key: 'e', freq: 110, category: '热门' },
@@ -203,5 +249,194 @@ export const PADS: Pad[] = [
   { id: 'bell', name: '铃声', emoji: '🔔', key: 'a', freq: 880, category: '环境' },
   { id: 'wow', name: '哇', emoji: '😮', key: 's', freq: 520, category: '搞怪' },
   { id: 'fail', name: '失败', emoji: '💥', key: 'd', freq: 160, category: '游戏' },
-  { id: 'win', name: '胜利', emoji: '🏆', key: 'f', freq: 660, category: '游戏' }
+  { id: 'win', name: '胜利', emoji: '🏆', key: 'f', freq: 660, category: '游戏' },
+
+  {
+    id: 'airhorn',
+    name: '空气喇叭',
+    emoji: '📢',
+    key: '',
+    freq: 466,
+    category: '梗音效',
+    wave: 'sawtooth',
+    dur: 0.8
+  },
+  {
+    id: 'vineboom',
+    name: '爆响',
+    emoji: '💣',
+    key: '',
+    freq: 90,
+    category: '梗音效',
+    f1: 35,
+    dur: 0.9,
+    vol: 2.2
+  },
+  {
+    id: 'trombone',
+    name: '悲伤长号',
+    emoji: '🎺',
+    key: '',
+    freq: 233,
+    category: '梗音效',
+    wave: 'sawtooth',
+    f1: 150,
+    dur: 1.2
+  },
+  {
+    id: 'rimshot',
+    name: '敲击梗',
+    emoji: '🥁',
+    key: '',
+    freq: 3000,
+    category: '梗音效',
+    noise: 'high',
+    dur: 0.15
+  },
+  {
+    id: 'buzzer',
+    name: '错误蜂鸣',
+    emoji: '❌',
+    key: '',
+    freq: 120,
+    category: '梗音效',
+    wave: 'square',
+    dur: 0.6
+  },
+  {
+    id: 'explosion',
+    name: '爆炸',
+    emoji: '💥',
+    key: '',
+    freq: 500,
+    category: '梗音效',
+    noise: 'low',
+    dur: 1.2,
+    vol: 2
+  },
+
+  {
+    id: 'wind',
+    name: '风声',
+    emoji: '🌬️',
+    key: '',
+    freq: 600,
+    category: '环境',
+    noise: 'low',
+    dur: 2
+  },
+  {
+    id: 'rain',
+    name: '雨声',
+    emoji: '🌧️',
+    key: '',
+    freq: 4000,
+    category: '环境',
+    noise: 'high',
+    dur: 2,
+    vol: 0.5
+  },
+  {
+    id: 'thunder',
+    name: '雷声',
+    emoji: '⛈️',
+    key: '',
+    freq: 200,
+    category: '环境',
+    noise: 'low',
+    dur: 1.8,
+    vol: 2
+  },
+
+  {
+    id: 'kick',
+    name: '底鼓',
+    emoji: '🦶',
+    key: '',
+    freq: 150,
+    category: '鼓组',
+    f1: 40,
+    dur: 0.35,
+    vol: 2
+  },
+  {
+    id: 'snare',
+    name: '军鼓',
+    emoji: '🪘',
+    key: '',
+    freq: 1800,
+    category: '鼓组',
+    noise: 'high',
+    dur: 0.2
+  },
+  {
+    id: 'hihat',
+    name: '踩镲',
+    emoji: '🔔',
+    key: '',
+    freq: 7000,
+    category: '鼓组',
+    noise: 'high',
+    dur: 0.08,
+    vol: 0.6
+  },
+  {
+    id: 'tom',
+    name: '通鼓',
+    emoji: '🥁',
+    key: '',
+    freq: 200,
+    category: '鼓组',
+    f1: 90,
+    dur: 0.4,
+    vol: 1.6
+  },
+
+  {
+    id: 'laser',
+    name: '激光',
+    emoji: '🔫',
+    key: '',
+    freq: 1800,
+    category: '科幻 / UI',
+    wave: 'sawtooth',
+    f1: 200,
+    dur: 0.3
+  },
+  {
+    id: 'powerup',
+    name: '能量提升',
+    emoji: '⚡',
+    key: '',
+    freq: 400,
+    category: '科幻 / UI',
+    wave: 'square',
+    f1: 1200,
+    dur: 0.4,
+    vol: 0.6
+  },
+  {
+    id: 'uiclick',
+    name: '点击',
+    emoji: '🖱️',
+    key: '',
+    freq: 1200,
+    category: '科幻 / UI',
+    wave: 'square',
+    dur: 0.05,
+    vol: 0.5
+  },
+  {
+    id: 'scan',
+    name: '扫描',
+    emoji: '📡',
+    key: '',
+    freq: 300,
+    category: '科幻 / UI',
+    wave: 'triangle',
+    f1: 1500,
+    dur: 0.6
+  }
 ]
+
+export const PADS: Pad[] = [...BASE_PADS, ...EXTRA_PADS]

@@ -3,6 +3,7 @@ import { execSync } from 'node:child_process'
 import { copyFileSync, createReadStream, createWriteStream, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
+import { signFile } from './sign.cjs'
 
 const root = join(import.meta.dirname, '..')
 const dist = join(root, 'dist')
@@ -37,4 +38,5 @@ await pipeline(createReadStream(payload), w, { end: false })
 w.write(meta)
 w.end(trailer)
 await new Promise((r) => w.on('finish', r))
-console.log(`Installer: ${out} (${Math.round(statSync(out).size / 1048576)} MB). Sign this file.`)
+console.log(`Installer: ${out} (${Math.round(statSync(out).size / 1048576)} MB).`)
+signFile(out)

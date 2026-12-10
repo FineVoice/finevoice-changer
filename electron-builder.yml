@@ -1,5 +1,6 @@
-appId: com.electron.app
+﻿appId: com.electron.app
 productName: FineVoice Changer
+afterSign: ./scripts/after-sign.cjs
 directories:
   buildResources: build
 files:
@@ -19,6 +20,10 @@ extraResources:
   - from: research/meanvc/models
     to: ai
 win:
+  signtoolOptions:
+    sign: ./scripts/sign.cjs
+    signingHashAlgorithms:
+      - sha256
   executableName: finevoice-changer
   icon: build/icon.ico
   target:
@@ -55,6 +60,3 @@ linux:
 appImage:
   artifactName: ${name}-${version}.${ext}
 npmRebuild: false
-publish:
-  provider: generic
-  url: https://example.com/auto-updates

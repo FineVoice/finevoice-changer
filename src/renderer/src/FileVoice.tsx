@@ -1,5 +1,9 @@
 import { useRef, useState } from 'react'
 import type { Voice } from './data'
+import { Face } from './CustomVoice'
+import fileIcon from './assets/file-icon.webp'
+import wavIcon from './assets/file-icon-2.webp'
+import m4aIcon from './assets/file-icon-3.webp'
 import { t } from './i18n'
 
 interface Props {
@@ -47,7 +51,7 @@ function DropZone(props: {
       />
       {props.file ? (
         <>
-          <span className="fv-drop-icon">🎵</span>
+          <img className="fv-drop-img" src={fileIcon} alt="" draggable={false} />
           <b>{props.file.name}</b>
           <small>
             {fmtSize(props.file.size)} · {t('点击更换')}
@@ -65,7 +69,11 @@ function DropZone(props: {
         </>
       ) : (
         <>
-          <span className="fv-drop-icon">⬆</span>
+          <div className="fv-stack">
+            <img className="side l" src={wavIcon} alt="" draggable={false} />
+            <img className="side r" src={m4aIcon} alt="" draggable={false} />
+            <img className="mid" src={fileIcon} alt="" draggable={false} />
+          </div>
           <b>{t('拖入音频文件，或点击选择')}</b>
           <small>{props.hint}</small>
         </>
@@ -103,24 +111,53 @@ function Range(props: {
   )
 }
 
-function VoicePicker(props: {
+function VoiceModal(props: {
   voices: Voice[]
   value: string
-  onChange: (id: string) => void
+  onPick: (id: string) => void
+  onClose: () => void
 }): React.JSX.Element {
+  const cur = props.voices.find((v) => v.id === props.value)
+  const [tab, setTab] = useState<'fx' | 'ai'>(cur?.ai ? 'ai' : 'fx')
+  const [q, setQ] = useState('')
+  const list = props.voices.filter(
+    (v) => !!v.ai === (tab === 'ai') && t(v.name).toLowerCase().includes(q.trim().toLowerCase())
+  )
   return (
-    <div className="fv-voices">
-      {props.voices.map((v) => (
-        <button
-          key={v.id}
-          className={props.value === v.id ? 'active' : ''}
-          style={{ ['--hue' as string]: v.hue }}
-          onClick={() => props.onChange(v.id)}
-        >
-          <span>{v.emoji}</span>
-          {t(v.name)}
-        </button>
-      ))}
+    <div className="scrim" onMouseDown={props.onClose}>
+      <div className="sfx-modal fv-modal" onMouseDown={(e) => e.stopPropagation()}>
+        <h2>{t('选择声音')}</h2>
+        <div className="fv-seg">
+          <button className={tab === 'ai' ? 'on' : ''} onClick={() => setTab('ai')}>
+            {t('AI 声音')}
+          </button>
+          <button className={tab === 'fx' ? 'on' : ''} onClick={() => setTab('fx')}>
+            {t('效果音色')}
+          </button>
+        </div>
+        <input
+          className="fv-search"
+          value={q}
+          placeholder={t('搜索')}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <div className="fv-ai">
+          {list.map((v) => (
+            <button
+              key={v.id}
+              className={props.value === v.id ? 'active' : ''}
+              style={{ ['--hue' as string]: v.hue }}
+              onClick={() => props.onPick(v.id)}
+            >
+              <span className="fv-ai-face">
+                <Face v={v} />
+              </span>
+              <b>{t(v.name)}</b>
+            </button>
+          ))}
+        </div>
+        {list.length === 0 && <p className="fv-note">{t('没有匹配的声音')}</p>}
+      </div>
     </div>
   )
 }
@@ -153,9 +190,11 @@ const MAX_SECONDS = 600
 
 export function FileVoice(props: Props): React.JSX.Element {
   const [file, setFile] = useState<File | null>(null)
-  const [voice, setVoice] = useState(props.voices[0]?.id ?? '')
+  const [voice, setVoice] = useState(props.voices.find((v) => !v.ai)?.id ?? '')
+  const [picking, setPicking] = useState(false)
   const [pitch, setPitch] = useState(0)
   const [busy, setBusy] = useState(false)
+  const cur = props.voices.find((v) => v.id === voice)
 
   const start = async (): Promise<void> => {
     if (!file) return props.say(t('请先选择{what}', { what: t('音频文件') }))
@@ -164,7 +203,8 @@ export function FileVoice(props: Props): React.JSX.Element {
     setBusy(true)
     props.say(t('正在转换…'), 60000)
     try {
-      const ctx = new AudioContext()
+      const ai = v.ai
+      const ctx = new AudioContext(ai ? { sampleRate: 16000 } : undefined)
       let audio: AudioBuffer
       try {
         audio = await ctx.decodeAudioData(await file.arrayBuffer())
@@ -179,26 +219,34 @@ export function FileVoice(props: Props): React.JSX.Element {
         const ch = audio.getChannelData(c)
         for (let i = 0; i < ch.length; i++) mono[i] += ch[i] / audio.numberOfChannels
       }
-      const raw = await window.api.fileProcess(new Uint8Array(mono.buffer), rate, {
-        ...v.params,
-        pitch: v.params.pitch + pitch,
-        inputGain: 66.7,
-        outputVolume: 100,
-        virtualVolume: 100,
-        gate: false,
-        suppress: false
-      })
-      const pcm = new Float32Array(
-        raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)
-      )
+      let pcm: Float32Array
+      if (ai) {
+        const raw = await window.api.fileConvertAi(new Uint8Array(mono.buffer), ai)
+        if (typeof raw === 'string') throw new Error(raw)
+        pcm = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength))
+      } else {
+        const raw = await window.api.fileProcess(new Uint8Array(mono.buffer), rate, {
+          ...v.params,
+          pitch: v.params.pitch + pitch,
+          inputGain: 66.7,
+          outputVolume: 100,
+          virtualVolume: 100,
+          gate: false,
+          suppress: false
+        })
+        pcm = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength))
+      }
       const name = file.name.replace(/\.[^.]+$/, '') + '_finevoice.wav'
-      const saved = await window.api.fileSave(name, encodeWav(pcm, rate))
+      const saved = await window.api.fileSave(name, encodeWav(pcm, ai ? 16000 : rate))
       props.say(saved ? t('已保存：{path}', { path: saved }) : t('已取消'), 3000)
     } catch (e) {
+      const msg = e instanceof Error ? e.message : ''
       props.say(
-        e instanceof Error && e.message === 'long'
+        msg === 'long'
           ? t('文件过长，最长 10 分钟')
-          : t('无法读取该音频文件'),
+          : msg.includes('模型') || msg.includes('音色')
+            ? t(msg)
+            : t('无法读取该音频文件'),
         3000
       )
     } finally {
@@ -216,20 +264,28 @@ export function FileVoice(props: Props): React.JSX.Element {
       <p className="fv-note">{t('在本机运行模型，文件不会上传，速度取决于你的电脑性能。')}</p>
 
       <div className="fv-body">
-        <section className="fv-card">
-          <h3>{t('1. 选择音频')}</h3>
-          <DropZone
-            file={file}
-            onFile={setFile}
-            hint={t('支持 MP3 / WAV / M4A / FLAC / MP4，最长 10 分钟')}
-          />
-        </section>
-        <section className="fv-card">
-          <h3>{t('2. 选择声音')}</h3>
-          <VoicePicker voices={props.voices} value={voice} onChange={setVoice} />
-        </section>
-        <section className="fv-card">
-          <h3>{t('3. 参数')}</h3>
+        <DropZone
+          file={file}
+          onFile={setFile}
+          hint={t('支持 MP3 / WAV / M4A / FLAC / MP4，最长 10 分钟')}
+        />
+        {cur && (
+          <button
+            className="fv-voice-row"
+            style={{ ['--hue' as string]: cur.hue }}
+            onClick={() => setPicking(true)}
+          >
+            <span className="fv-ai-face">
+              <Face v={cur} />
+            </span>
+            <span className="fv-voice-name">
+              <b>{t(cur.name)}</b>
+              <small>{cur.ai ? t('AI 声音') : t('效果音色')}</small>
+            </span>
+            <span className="fv-voice-change">{t('更换')} ›</span>
+          </button>
+        )}
+        {cur && !cur.ai && (
           <Range
             label={t('额外音调')}
             value={pitch}
@@ -238,12 +294,25 @@ export function FileVoice(props: Props): React.JSX.Element {
             unit={` ${t('半音')}`}
             onChange={setPitch}
           />
-          <p className="fv-note">{t('输出格式：WAV')}</p>
-        </section>
+        )}
+        <p className="fv-note">
+          {cur?.ai ? t('AI 转换为 16 kHz 单声道 WAV，耗时较长，请耐心等待。') : t('输出格式：WAV')}
+        </p>
         <button className="fv-go" disabled={busy} onClick={() => void start()}>
           {busy ? t('正在转换…') : t('开始转换')}
         </button>
       </div>
+      {picking && (
+        <VoiceModal
+          voices={props.voices}
+          value={voice}
+          onPick={(id) => {
+            setVoice(id)
+            setPicking(false)
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
     </div>
   )
 }

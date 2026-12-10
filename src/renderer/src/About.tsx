@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import logo from './assets/logo.png'
 import { SOCIALS } from './socials'
 import { t } from './i18n'
+import { newer, type AppUpdate } from './update'
+import { UpdateButton } from './UpdateButton'
 
 const FEATURES = [
   ['🎙️', '实时变声', '低延迟处理麦克风声音，游戏与语音聊天通用'],
@@ -10,7 +12,16 @@ const FEATURES = [
   ['🔓', '完全免费，开源', '没有订阅和功能限制，代码公开可查']
 ]
 
-const INVADER = ['00100000100', '00010001000', '00111111100', '01101110110', '11111111111', '10111111101', '10100000101', '00011011000']
+const INVADER = [
+  '00100000100',
+  '00010001000',
+  '00111111100',
+  '01101110110',
+  '11111111111',
+  '10111111101',
+  '10100000101',
+  '00011011000'
+]
 const HEART = ['01100110', '11111111', '11111111', '11111111', '01111110', '00111100', '00011000']
 
 const STROKES: Record<string, React.JSX.Element> = {
@@ -87,7 +98,9 @@ export function GameBackdrop(): React.JSX.Element {
           >
             {pixels
               ? pixels.flatMap((row, r) =>
-                  [...row].map((c, k) => (c === '1' ? <rect key={`${r}-${k}`} x={k} y={r} width="1" height="1" /> : null))
+                  [...row].map((c, k) =>
+                    c === '1' ? <rect key={`${r}-${k}`} x={k} y={r} width="1" height="1" /> : null
+                  )
                 )
               : STROKES[kind]}
           </svg>
@@ -100,18 +113,23 @@ export function GameBackdrop(): React.JSX.Element {
 export function About({ say }: { say: (msg: string, ms?: number) => void }): React.JSX.Element {
   const [version, setVersion] = useState('')
   const [checking, setChecking] = useState(false)
+  const [found, setFound] = useState<AppUpdate | null>(null)
 
   useEffect(() => {
     void window.api.appVersion().then(setVersion)
   }, [])
 
-  const check = (): void => {
+  const check = async (): Promise<void> => {
     if (checking) return
     setChecking(true)
-    window.setTimeout(() => {
-      setChecking(false)
-      say(t('更新服务暂未接入'), 2000)
-    }, 800)
+    const u = await window.api.clientLatestUpdate()
+    setChecking(false)
+    if (u === undefined) return say(t('检查更新失败，请稍后重试'), 2500)
+    if (u && newer(u.version, version)) setFound(u)
+    else {
+      setFound(null)
+      say(t('已是最新版本'), 2000)
+    }
   }
 
   return (
@@ -126,11 +144,19 @@ export function About({ say }: { say: (msg: string, ms?: number) => void }): Rea
       <section className="set-card about-update">
         <div>
           <h3>{t('软件更新')}</h3>
-          <p className="hint">{t('当前版本 {v}', { v: version || '—' })}</p>
+          <p className="hint">
+            {found
+              ? t('发现新版本 {v}', { v: found.version })
+              : t('当前版本 {v}', { v: version || '—' })}
+          </p>
         </div>
-        <button className="about-btn" disabled={checking} onClick={check}>
-          {checking ? t('检查中…') : t('检查更新')}
-        </button>
+        {found ? (
+          <UpdateButton className="about-btn" link={found.link_url} say={say} />
+        ) : (
+          <button className="about-btn" disabled={checking} onClick={() => void check()}>
+            {checking ? t('检查中…') : t('检查更新')}
+          </button>
+        )}
       </section>
 
       <section className="set-card">
@@ -152,7 +178,14 @@ export function About({ say }: { say: (msg: string, ms?: number) => void }): Rea
         <h3>{t('关注我们')}</h3>
         <div className="about-socials">
           {SOCIALS.map((s) => (
-            <a key={s.name} href={s.url} target="_blank" rel="noreferrer" title={s.name} aria-label={s.name}>
+            <a
+              key={s.name}
+              href={s.url}
+              target="_blank"
+              rel="noreferrer"
+              title={s.name}
+              aria-label={s.name}
+            >
               <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
                 <path d={s.path} />
               </svg>

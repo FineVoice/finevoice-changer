@@ -41,10 +41,35 @@ enum Ev {
     Quit,
 }
 
+// signtool 会把证书表追加到文件尾，payload 结尾标记要在证书表之前找
+fn payload_end(f: &mut File, len: u64) -> Option<u64> {
+    let mut dos = [0u8; 0x40];
+    f.seek(SeekFrom::Start(0)).ok()?;
+    f.read_exact(&mut dos).ok()?;
+    let pe = u32::from_le_bytes(dos[0x3C..0x40].try_into().ok()?) as u64;
+    let mut hdr = [0u8; 24 + 112 + 40];
+    f.seek(SeekFrom::Start(pe)).ok()?;
+    f.read_exact(&mut hdr).ok()?;
+    let dd = if u16::from_le_bytes([hdr[24], hdr[25]]) == 0x20b { 24 + 112 } else { 24 + 96 };
+    let cert = u32::from_le_bytes(hdr[dd + 32..dd + 36].try_into().ok()?) as u64;
+    let mut end = if cert > 0 && cert <= len { cert } else { len };
+    let mut b = [0u8; 1];
+    for _ in 0..8 {
+        f.seek(SeekFrom::Start(end - 1)).ok()?;
+        f.read_exact(&mut b).ok()?;
+        if b[0] != 0 {
+            break;
+        }
+        end -= 1;
+    }
+    Some(end)
+}
+
 // Layout: [payload][meta json][meta_len u32][payload_len u64][MAGIC]
 fn read_payload(exe: &Path) -> Option<Payload> {
     let mut f = File::open(exe).ok()?;
-    let end = f.metadata().ok()?.len();
+    let total = f.metadata().ok()?.len();
+    let end = payload_end(&mut f, total).unwrap_or(total);
     if end < 20 {
         return None;
     }
@@ -114,6 +139,9 @@ fn extract(exe: &Path, pl: &Payload, to: &Path, mut on: impl FnMut(f64)) -> std:
 fn install(exe: PathBuf, pl: Option<Payload>, dir: String, p: EventLoopProxy<Ev>, busy: Arc<AtomicBool>) {
     let result: Result<(), String> = (|| {
         let Some(pl) = pl else {
+            if !cfg!(debug_assertions) {
+                return Err("installer payload not found".into());
+            }
             // No payload (dev build): simulate so the UI can be previewed.
             for i in 1..=100 {
                 thread::sleep(Duration::from_millis(40));
@@ -143,7 +171,14 @@ fn install(exe: PathBuf, pl: Option<Payload>, dir: String, p: EventLoopProxy<Ev>
             thread::sleep(Duration::from_millis(200));
         };
         let _ = fs::remove_dir_all(&tmp);
-        if status.success() {
+        let found = Path::new(&dir).join("finevoice-changer.exe").exists();
+        let _ = fs::write(
+            env::temp_dir().join("fv-setup.log"),
+            format!("dir={dir}\nexit={:?}\nfound={found}\n", status.code()),
+        );
+        if status.success() && !found {
+            Err(format!("no files written to {dir}"))
+        } else if status.success() {
             Ok(())
         } else {
             Err(format!("setup exit code {}", status.code().unwrap_or(-1)))
@@ -167,6 +202,9 @@ fn run_plain(exe: &Path, pl: &Payload) {
 }
 
 fn main() {
+    std::panic::set_hook(Box::new(|i| {
+        let _ = fs::write(env::temp_dir().join("fv-setup-panic.log"), i.to_string());
+    }));
     let exe = env::current_exe().unwrap_or_default();
     let payload = read_payload(&exe);
     let (name, version) = match &payload {
@@ -188,6 +226,11 @@ fn main() {
 
     let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
     let proxy = event_loop.create_proxy();
+    // 命令行 --auto=<dir> 不经界面直接安装，用于自动化验证
+    if let Some(d) = env::args().find_map(|a| a.strip_prefix("--auto=").map(str::to_string)) {
+        install(exe, payload, d, proxy, Arc::new(AtomicBool::new(true)));
+        return;
+    }
     let window = WindowBuilder::new()
         .with_title(format!("{name} Setup"))
         .with_inner_size(LogicalSize::new(780.0, 500.0))

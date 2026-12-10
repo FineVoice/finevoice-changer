@@ -55,8 +55,7 @@ async function toAvatar(file: File): Promise<string> {
   return c.toDataURL('image/webp', 0.85)
 }
 
-export function CustomVoiceModal(props: {
-  onClose: () => void
+export function AiVoiceForm(props: {
   onNeedKey: () => void
   onCreated: (id: string, name: string, avatar: string) => void
 }): React.JSX.Element {
@@ -77,10 +76,13 @@ export function CustomVoiceModal(props: {
     srcRef.current = undefined
     setPlaying(false)
   }
-  useEffect(() => () => {
-    srcRef.current?.stop()
-    void ctxRef.current?.close()
-  }, [])
+  useEffect(
+    () => () => {
+      srcRef.current?.stop()
+      void ctxRef.current?.close()
+    },
+    []
+  )
 
   const toggle = (): void => {
     if (playing) return stop()
@@ -160,10 +162,7 @@ export function CustomVoiceModal(props: {
     }
     const r = await window.api.speakerCreate(file.path)
     setBusy(false)
-    if (r.needKey) {
-      props.onClose()
-      return props.onNeedKey()
-    }
+    if (r.needKey) return props.onNeedKey()
     if (r.error || !r.id) return setError(t(r.error || '创建失败'))
     props.onCreated(r.id, name.trim(), avatar)
   }
@@ -172,110 +171,107 @@ export function CustomVoiceModal(props: {
   const badLen = dur > 0 && (dur < 3 || dur > 30)
 
   return (
-    <div className="scrim" onMouseDown={busy ? undefined : props.onClose}>
-      <form
-        className="cv-modal"
-        onMouseDown={(e) => e.stopPropagation()}
-        onSubmit={(e) => {
-          e.preventDefault()
-          void submit()
-        }}
-      >
-        <button type="button" className="sfx-close" onClick={props.onClose} disabled={busy}>
-          ×
+    <form
+      className="cv-form"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void submit()
+      }}
+    >
+      <div className="cv-head">
+        <button
+          type="button"
+          className="cv-avatar"
+          title={t('点击上传头像（可选）')}
+          disabled={busy}
+          onClick={() => imgRef.current?.click()}
+        >
+          {avatar ? <img src={avatar} alt="" /> : <span>🎙️</span>}
+          <i>{t('头像')}</i>
         </button>
-        <h2>{t('创建我的 AI 声音')}</h2>
+        <input
+          ref={imgRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,.webp"
+          hidden
+          onChange={(e) => {
+            void pickAvatar(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
+        <input
+          className="cv-name"
+          placeholder={t('给声音起个名字')}
+          maxLength={20}
+          value={name}
+          disabled={busy}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </div>
 
-        <div className="cv-head">
+      <div className="cv-label">{t('声音素材')}</div>
+      {file ? (
+        <div className="cv-preview">
+          <button type="button" className="cv-play" disabled={!dur || busy} onClick={toggle}>
+            {playing ? '■' : '▶'}
+          </button>
+          <div className="cv-pinfo">
+            <b title={file.name}>{file.name}</b>
+            <div className="cv-bar">
+              <i
+                key={playing ? 'run' : 'idle'}
+                className={playing ? 'run' : ''}
+                style={{ animationDuration: `${dur || 1}s` }}
+              />
+            </div>
+            <span>
+              {(file.size / 1048576).toFixed(1)} MB{dur > 0 && ` · ${dur.toFixed(1)} s`}
+            </span>
+          </div>
           <button
             type="button"
-            className="cv-avatar"
-            title={t('点击上传头像（可选）')}
+            className="cv-remove"
+            title={t('移除并重新选择')}
             disabled={busy}
-            onClick={() => imgRef.current?.click()}
+            onClick={remove}
           >
-            {avatar ? <img src={avatar} alt="" /> : <span>🎙️</span>}
-            <i>{t('头像')}</i>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+              <path
+                d="M2 2l8 8M10 2l-8 8"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
           </button>
-          <input
-            ref={imgRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,.webp"
-            hidden
-            onChange={(e) => {
-              void pickAvatar(e.target.files?.[0])
-              e.target.value = ''
-            }}
-          />
-          <input
-            className="cv-name"
-            placeholder={t('给声音起个名字')}
-            maxLength={20}
-            value={name}
-            disabled={busy}
-            onChange={(e) => setName(e.target.value)}
-          />
         </div>
-
-        <div className="cv-label">{t('声音素材')}</div>
-        {file ? (
-          <div className="cv-preview">
-            <button type="button" className="cv-play" disabled={!dur || busy} onClick={toggle}>
-              {playing ? '■' : '▶'}
-            </button>
-            <div className="cv-pinfo">
-              <b title={file.name}>{file.name}</b>
-              <div className="cv-bar">
-                <i
-                  key={playing ? 'run' : 'idle'}
-                  className={playing ? 'run' : ''}
-                  style={{ animationDuration: `${dur || 1}s` }}
-                />
-              </div>
-              <span>
-                {(file.size / 1048576).toFixed(1)} MB{dur > 0 && ` · ${dur.toFixed(1)} s`}
-              </span>
-            </div>
-            <button
-              type="button"
-              className="cv-remove"
-              title={t('移除并重新选择')}
-              disabled={busy}
-              onClick={remove}
-            >
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-                <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-              </svg>
-            </button>
-          </div>
-        ) : (
-          <button type="button" className="cv-drop" disabled={busy} onClick={() => void pick()}>
-            <b>{t('点击选择音频文件')}</b>
-            <span>WAV / MP3 / M4A / FLAC</span>
-          </button>
-        )}
-
-        <div className="cv-rules">
-          <div className="cv-label">{t('录音要求')}</div>
-          <ul>
-            {RULES.map((r) => (
-              <li key={r}>{t(r)}</li>
-            ))}
-          </ul>
-        </div>
-        <p className="cv-note">
-          {t('请仅使用你本人或已获授权的声音，音频将上传至服务器生成声音模型。')}
-        </p>
-
-        {error && <p className="cv-error">{error}</p>}
-        <button
-          type="submit"
-          className="sfx-submit"
-          disabled={busy || !file || tooBig || badLen || !name.trim()}
-        >
-          {busy ? t('生成中，请稍候…') : t('开始创建')}
+      ) : (
+        <button type="button" className="cv-drop" disabled={busy} onClick={() => void pick()}>
+          <b>{t('点击选择音频文件')}</b>
+          <span>WAV / MP3 / M4A / FLAC</span>
         </button>
-      </form>
-    </div>
+      )}
+
+      <div className="cv-rules">
+        <div className="cv-label">{t('录音要求')}</div>
+        <ul>
+          {RULES.map((r) => (
+            <li key={r}>{t(r)}</li>
+          ))}
+        </ul>
+      </div>
+      <p className="cv-note">
+        {t('请仅使用你本人或已获授权的声音，音频将上传至服务器生成声音模型。')}
+      </p>
+
+      {error && <p className="cv-error">{error}</p>}
+      <button
+        type="submit"
+        className="sfx-submit"
+        disabled={busy || !file || tooBig || badLen || !name.trim()}
+      >
+        {busy ? t('生成中，请稍候…') : t('开始创建')}
+      </button>
+    </form>
   )
 }

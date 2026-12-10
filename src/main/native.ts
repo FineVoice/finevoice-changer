@@ -36,6 +36,8 @@ export interface Native {
   processBuffer(samples: Buffer, sampleRate: number, s: VoiceSettings): Buffer
   /** 16 kHz mono f32le PCM -> 256 f32le speaker embedding. */
   extractSpeaker(modelPath: string, samples: Buffer): Promise<Buffer>
+  /** 16 kHz mono f32le PCM -> converted 16 kHz mono f32le PCM. */
+  convertAi(modelDir: string, speakerFile: string, samples: Buffer): Promise<Buffer>
   engineLevel(): number
   engineNotches(): number
 }
